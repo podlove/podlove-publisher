@@ -125,6 +125,12 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 == Changelog ==
 
+= 4.5.10 =
+
+**Fixed**
+
+* Preserve spaces between transcript cues in the episode editor preview.
+
 = 4.5.9 =
 
 * Improve podcast & tracking exports: recover from interrupted requests, report failures and provide a persistent download button.

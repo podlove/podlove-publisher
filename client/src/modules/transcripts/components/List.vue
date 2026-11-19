@@ -18,11 +18,10 @@
         <span class="flex justify-between">
           <span>
             <span
-              class="mr-1"
               v-for="(content, cindex) in transcript.content"
               :key="`transcript-${sindex}-content-${cindex}`"
             >
-              {{ content.text }}
+              {{ (cindex > 0 ? ' ' : '') + content.text }}
             </span>
           </span>
           <span class="ml-1 font-mono select-none">
