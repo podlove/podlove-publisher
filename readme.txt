@@ -125,6 +125,12 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 == Changelog ==
 
+= 4.5.10 =
+
+**Fixed**
+
+* Add missing episode columns (such as `soundbite_title`) on databases whose episode table still uses the legacy COMPACT row format: when adding a column fails with "Row size too large", migrations and "Try to repair" now convert the table to the DYNAMIC row format and try again ([#1420](https://github.com/podlove/podlove-publisher/issues/1420)).
+
 = 4.5.9 =
 
 * Improve podcast & tracking exports: recover from interrupted requests, report failures and provide a persistent download button.
