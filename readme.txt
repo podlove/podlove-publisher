@@ -125,6 +125,12 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 == Changelog ==
 
+= 4.5.10 =
+
+**Fixed**
+
+* REST API: report a failed save of an episode or its chapters (`500`, code `podlove_not_saved`) instead of answering `ok` although nothing was written.
+
 = 4.5.9 =
 
 * Improve podcast & tracking exports: recover from interrupted requests, report failures and provide a persistent download button.

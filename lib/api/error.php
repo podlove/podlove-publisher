@@ -114,4 +114,33 @@ class InternalServerError extends \WP_Error
         }
         parent::__construct($code, $message, ['status' => 500]);
     }
+
+    /**
+     * A database write failed. The database error goes to the log, not to the client.
+     *
+     * @param string $what what could not be saved, for example "episode"
+     * @param int    $id   episode ID
+     *
+     * @return self
+     */
+    public static function not_saved($what, $id)
+    {
+        global $wpdb;
+
+        if (class_exists('\Podlove\Log')) {
+            \Podlove\Log::get()->addError(
+                'REST API: could not save '.$what.'.',
+                ['episode_id' => (int) $id, 'error' => $wpdb->last_error]
+            );
+        }
+
+        return new self(
+            'podlove_not_saved',
+            sprintf(
+                // translators: %s: what could not be saved, for example "episode"
+                __('The %s could not be saved. Please check the database, for example with Podlove > Tools > Try to repair.', 'podlove-podcasting-plugin-for-wordpress'),
+                $what
+            )
+        );
+    }
 }

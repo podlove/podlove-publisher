@@ -942,7 +942,9 @@ class WP_REST_PodloveEpisode_Controller extends \WP_REST_Controller
             Shows\Shows::set_show_for_episode($episode->post_id, $request['show']);
         }
 
-        $episode->save();
+        if ($episode->save() === false) {
+            return \Podlove\Api\Error\InternalServerError::not_saved('episode', $episode->id);
+        }
 
         // DEPRECATED: clients should validate themselves. Remove in v3.
         if ($isSlugSet && !$request['skip_validation']) {
