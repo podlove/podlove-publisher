@@ -9,7 +9,7 @@ function podlove_do_migration_query($sql)
 {
     global $wpdb;
 
-    $result = $wpdb->query($sql);
+    $result = podlove_query_with_row_format_retry($sql);
 
     if ($result !== false) {
         return true;
@@ -32,6 +32,65 @@ function podlove_do_migration_query($sql)
     ]);
 
     return false;
+}
+
+/**
+ * Run a query. When adding a column fails with "Row size too large" on a table that still uses
+ * the legacy COMPACT or REDUNDANT row format, convert the table to DYNAMIC and try once more.
+ *
+ * DYNAMIC stores long VARCHAR and TEXT values off-page, so the new column fits. `OPTIMIZE TABLE`
+ * does not help when the legacy row format is set explicitly on the table.
+ *
+ * @param string $sql
+ *
+ * @return false|int result of `$wpdb->query()`
+ */
+function podlove_query_with_row_format_retry($sql)
+{
+    global $wpdb;
+
+    $result = $wpdb->query($sql);
+
+    if ($result !== false || !preg_match('/Row size too large/i', $wpdb->last_error)) {
+        return $result;
+    }
+
+    $parsed = podlove_parse_add_column_query($sql);
+
+    if (!$parsed || !podlove_migration_table_has_legacy_row_format($parsed['table'])) {
+        return $result;
+    }
+
+    $converted = $wpdb->query(
+        'ALTER TABLE '.podlove_quote_migration_identifier($parsed['table']).' ROW_FORMAT=DYNAMIC'
+    );
+
+    if ($converted === false) {
+        return false;
+    }
+
+    return $wpdb->query($sql);
+}
+
+/**
+ * Whether a table uses the legacy COMPACT or REDUNDANT row format.
+ *
+ * @param string $table
+ *
+ * @return bool
+ */
+function podlove_migration_table_has_legacy_row_format($table)
+{
+    global $wpdb;
+
+    $format = $wpdb->get_var(
+        $wpdb->prepare(
+            'SELECT ROW_FORMAT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s',
+            $table
+        )
+    );
+
+    return in_array(strtolower((string) $format), ['compact', 'redundant'], true);
 }
 
 function podlove_classify_migration_failure($sql, $error)
