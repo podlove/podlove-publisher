@@ -184,6 +184,30 @@ class EpisodesApiTest extends WP_UnitTestCase
         $this->assertEquals($timing_maps, $get_response->get_data()['auphonic_chapter_timing_maps']);
     }
 
+    public function testUpdateEpisodeReportsFailedSave()
+    {
+        global $wpdb;
+
+        $episode = $this->create_episode();
+        $table = Episode::table_name();
+        $suppress = $wpdb->suppress_errors(true);
+
+        // Simulate a migration that did not run: the model writes a column the table lacks.
+        $wpdb->query("ALTER TABLE `{$table}` DROP COLUMN `slug_frozen`");
+
+        try {
+            $request = new WP_REST_Request('PUT', '/podlove/v2/episodes/'.$episode->id);
+            $request->set_param('subtitle', 'Not saved');
+            $response = $this->server->dispatch($request);
+
+            $this->assertEquals(500, $response->get_status());
+            $this->assertEquals('podlove_not_saved', $response->as_error()->get_error_code());
+        } finally {
+            $wpdb->query("ALTER TABLE `{$table}` ADD COLUMN `slug_frozen` TINYINT DEFAULT 0");
+            $wpdb->suppress_errors($suppress);
+        }
+    }
+
     private function create_episode(): Episode
     {
         $post_id = wp_insert_post([
