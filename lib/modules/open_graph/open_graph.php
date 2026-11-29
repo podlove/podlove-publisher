@@ -2,6 +2,7 @@
 
 namespace Podlove\Modules\OpenGraph;
 
+use Podlove\Api\EpisodeReadAccess;
 use Podlove\DomDocumentFragment;
 use Podlove\Model;
 
@@ -66,8 +67,13 @@ class Open_Graph extends \Podlove\Modules\Base
 
     public function the_open_graph_metadata()
     {
-        $cache_key = 'opgv2'.get_the_ID().get_permalink();
+        $post_id = get_the_ID();
+        $episode = Model\Episode::find_one_by_post_id($post_id);
+        if (!$episode || !EpisodeReadAccess::is_public($episode)) {
+            return;
+        }
 
+        $cache_key = 'opgv2'.$post_id.get_permalink();
         $cache = \Podlove\Cache\TemplateCache::get_instance();
         echo $cache->cache_for($cache_key, function () {
             return (string) \Podlove\Modules\OpenGraph\Open_Graph::get_open_graph_metadata();

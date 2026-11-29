@@ -131,6 +131,11 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 * Preserve spaces between transcript cues in the episode editor preview.
 
+**Security**
+
+* Restrict access to private contributor details and return Gravatar URLs in the v1 REST API.
+* Prevent disclosure of protected episode chapters, Open Graph metadata, and podcast feed entries.
+
 = 4.5.9 =
 
 * Improve podcast & tracking exports: recover from interrupted requests, report failures and provide a persistent download button.

@@ -63,9 +63,14 @@ class REST_API
             [
                 'methods' => \WP_REST_Server::READABLE,
                 'callback' => [$this, 'get_episode'],
-                'permission_callback' => '__return_true',
+                'permission_callback' => [$this, 'get_episode_permissions_check'],
             ],
         ]);
+    }
+
+    public function get_episode_permissions_check($request)
+    {
+        return \Podlove\Api\EpisodeReadAccess::rest_check($request->get_param('id'));
     }
 
     public function get_contributors()
@@ -111,7 +116,7 @@ class REST_API
         $id = $request->get_param('id');
         $contributor = Contributor::find_by_id($id);
 
-        if (!isset($contributor)) {
+        if (!isset($contributor) || ($contributor->visibility != 1 && !current_user_can('edit_posts'))) {
             return new \WP_Error(
                 'podlove_rest_contributor_not_found',
                 'contributor not found',
@@ -126,23 +131,39 @@ class REST_API
     {
         $id = $request->get_param('id');
 
+        $can_see_private = current_user_can('edit_posts');
+        $contributions = array_filter(
+            EpisodeContribution::find_all_by_episode_id($id),
+            function ($contribution) use ($can_see_private) {
+                if ($can_see_private) {
+                    return true;
+                }
+
+                $contributor = Contributor::find_by_id($contribution->contributor_id);
+
+                return $contributor && $contributor->visibility == 1;
+            }
+        );
+
         $results = array_map(function ($contributor) {
             return [
                 'id' => $contributor->contributor_id,
                 'role' => $contributor->role_id,
                 'group' => $contributor->group_id,
             ];
-        }, EpisodeContribution::find_all_by_episode_id($id));
+        }, array_values($contributions));
 
         return new \WP_REST_Response($results);
     }
 
     private function filter_contributor($contributor)
     {
+        $avatar = $contributor->avatar ? $contributor->avatar()->source_url() : $contributor->avatar;
+
         return [
             'id' => $contributor->id,
             'slug' => $contributor->identifier,
-            'avatar' => $contributor->avatar,
+            'avatar' => $avatar,
             'name' => $contributor->getName(),
             'mail' => $contributor->publicemail,
             'department' => $contributor->department,

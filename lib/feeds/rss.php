@@ -119,6 +119,7 @@ class RSS
         $args = [
             'post_type' => 'podcast',
             'post__in' => $feed->post_ids(),
+            'has_password' => false,
             'posts_per_page' => $posts_per_page,
         ];
 

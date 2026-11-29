@@ -1,4 +1,5 @@
 <?php
+use Podlove\Api\EpisodeReadAccess;
 use Podlove\Model;
 
 /*
@@ -21,6 +22,20 @@ add_action('wp', function () {
 
     if (!$episode = Model\Episode::find_one_by_post_id(get_the_ID())) {
         return;
+    }
+
+    $is_public = EpisodeReadAccess::is_public($episode);
+    if (!$is_public && (!EpisodeReadAccess::can_read($episode) || !EpisodeReadAccess::is_same_origin_request())) {
+        status_header(404);
+        nocache_headers();
+        exit;
+    }
+
+    if (!$is_public) {
+        if (!defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true);
+        }
+        nocache_headers();
     }
 
     switch ($chapters_format) {
