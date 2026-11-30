@@ -125,6 +125,12 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 == Changelog ==
 
+= 4.5.10 =
+
+**Fixed**
+
+* Store the Apple Podcasts (iTunes) feed ID as `BIGINT`: current ten-digit IDs were capped at 2147483647, which produced wrong `atom:link rel="me"` and subscribe button links.
+
 = 4.5.9 =
 
 * Improve podcast & tracking exports: recover from interrupted requests, report failures and provide a persistent download button.
