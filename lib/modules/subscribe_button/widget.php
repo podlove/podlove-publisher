@@ -13,16 +13,6 @@ class Widget extends \WP_Widget
             __('Podcast Subscribe Button', 'podlove-podcasting-plugin-for-wordpress'),
             ['description' => __('Adds a Podlove Subscribe Button to your Sidebar', 'podlove-podcasting-plugin-for-wordpress')]
         );
-
-        add_action('admin_enqueue_scripts', function () {
-            if (!in_array(get_current_screen()->base, ['widgets', 'customize'])) {
-                return;
-            }
-
-            wp_enqueue_style('podlove-spectrum', \Podlove\PLUGIN_URL.'/js/admin/spectrum/spectrum.css');
-            wp_register_script('podlove-spectrum', \Podlove\PLUGIN_URL.'/js/admin/spectrum/spectrum.js', ['jquery']);
-            wp_enqueue_script('podlove-psb-widget', Subscribe_Button::instance()->get_module_url().'/js/admin.js', ['podlove-spectrum']);
-        });
     }
 
     public function widget($args, $instance)
@@ -60,7 +50,7 @@ class Widget extends \WP_Widget
         $format = isset($instance['format']) ? $instance['format'] : 'cover';
         $autowidth = isset($instance['autowidth']) ? $instance['autowidth'] : true;
         $infotext = isset($instance['infotext']) ? $instance['infotext'] : '';
-        $color = isset($instance['color']) ? $instance['color'] : '#75ad91';
+        $color = self::normalize_color($instance['color'] ?? null);
 
         $subscribebutton = Podcast::get(); ?>
 		<p>
@@ -69,14 +59,9 @@ class Widget extends \WP_Widget
 		</p>
 
 		<p>
-			<label for="<?php echo $this->get_field_id('color'); ?>"><?php _e('Color', 'podlove-podcasting-plugin-for-wordpress'); ?></label>
-			<input type="text" id="<?php echo $this->get_field_id('color'); ?>" name="<?php echo $this->get_field_name('color'); ?>" class="podlove_subscribe_color" value="<?php echo $color; ?>" />
+			<label for="<?php echo esc_attr($this->get_field_id('color')); ?>"><?php _e('Color', 'podlove-podcasting-plugin-for-wordpress'); ?></label>
+			<input type="color" id="<?php echo esc_attr($this->get_field_id('color')); ?>" name="<?php echo esc_attr($this->get_field_name('color')); ?>" value="<?php echo esc_attr($color); ?>" />
 		</p>
-
-		<style type="text/css">
-		.sp-replacer { display: flex }
-		.sp-preview { flex-grow: 10; }
-		</style>
 
 		<p>
 			<label for="<?php echo $this->get_field_id('size'); ?>"><?php _e('Size', 'podlove-podcasting-plugin-for-wordpress'); ?></label>
@@ -129,8 +114,25 @@ class Widget extends \WP_Widget
         $instance['style'] = (!empty($new_instance['style'])) ? wp_strip_all_tags($new_instance['style']) : '';
         $instance['autowidth'] = (!empty($new_instance['autowidth'])) ? wp_strip_all_tags($new_instance['autowidth']) : 0;
         $instance['button'] = (!empty($new_instance['button'])) ? wp_strip_all_tags($new_instance['button']) : '';
-        $instance['color'] = (!empty($new_instance['color'])) ? $new_instance['color'] : '';
+        $instance['color'] = self::normalize_color($new_instance['color'] ?? null);
 
         return apply_filters('podlove_subscribe_button_widget_settings_update', $instance, $new_instance, $old_instance);
+    }
+
+    private static function normalize_color($color)
+    {
+        $color = is_string($color) ? sanitize_hex_color(trim($color)) : null;
+
+        if (!$color) {
+            return '#75ad91';
+        }
+
+        $color = strtolower($color);
+
+        if (strlen($color) === 4) {
+            return '#'.$color[1].$color[1].$color[2].$color[2].$color[3].$color[3];
+        }
+
+        return $color;
     }
 }
