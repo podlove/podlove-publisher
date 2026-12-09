@@ -1,6 +1,8 @@
 #!/usr/bin/env php
 <?php
 
+use PodlovePublisher_Vendor\Twig;
+
 $classmap_path = __DIR__.'/../dist/vendor/composer/autoload_classmap.php';
 
 if (!is_file($classmap_path)) {
@@ -36,11 +38,14 @@ if (!is_file($autoload_path)) {
 
 require $autoload_path;
 
-$loader = new PodlovePublisher_Vendor\Twig\Loader\ArrayLoader([
+$loader = new Twig\Loader\ArrayLoader([
     'macro' => '{% macro hello() %}hello{% endmacro %}',
     'page' => '{% import "macro" as macro %}{{ macro.hello() }}',
+    "Editor's blocks" => '{% block title %}Welcome{% endblock %}',
+    'trait-import' => "{% use \"Editor's blocks\" with title as heading %}{{ block('heading') }}",
+    'missing-trait-block' => "{% use \"Editor's blocks\" with missing as heading %}",
 ]);
-$twig = new PodlovePublisher_Vendor\Twig\Environment($loader, ['autoescape' => false]);
+$twig = new Twig\Environment($loader, ['autoescape' => false]);
 
 try {
     $result = $twig->render('page');
@@ -55,3 +60,23 @@ if ('hello' !== $result) {
 }
 
 fwrite(STDOUT, "Verified Twig macro rendering.\n");
+
+$sandboxed_twig = new Twig\Environment($loader);
+$policy = new Twig\Sandbox\SecurityPolicy(['use', 'block'], [], [], [], ['block']);
+$sandboxed_twig->addExtension(new Twig\Extension\SandboxExtension($policy, true));
+
+if ('Welcome' !== $sandboxed_twig->render('trait-import')) {
+    throw new RuntimeException('Twig did not render the imported block.');
+}
+
+try {
+    $sandboxed_twig->render('missing-trait-block');
+
+    throw new RuntimeException('Twig accepted a missing trait block.');
+} catch (Twig\Error\RuntimeError $error) {
+    if ($error->getRawMessage() !== 'Block "missing" is not defined in trait "Editor\'s blocks".') {
+        throw $error;
+    }
+}
+
+fwrite(STDOUT, "Verified Twig sandboxed trait rendering and error reporting.\n");

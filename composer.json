@@ -6,7 +6,7 @@
     "php": "^8.0",
     "podlove/podlove-timeline": "2.*",
     "monolog/monolog": "2.9.*",
-    "symfony/yaml": "6.0.*",
+    "symfony/yaml": "^5.4.57",
     "symfony/polyfill-mbstring": "1.27.*",
     "twig/twig": "3.14.*",
     "geoip2/geoip2": "~2.0",

@@ -104,6 +104,28 @@ return [
                     'use '.$prefix.'\\\Twig\\',
                     $content
                 );
+
+                // CVE-2026-46633. Backport twigphp/Twig@e9ff55f6910832428e48a35b2e0748189ad49ae3.
+                // PHP-Scoper prints the compiler call chain on a single line before invoking this patcher.
+                $original = <<<'PHP'
+                    ->write("throw new RuntimeError('Block ")
+                    ->string($key)
+                    ->raw(' is not defined in trait ')
+                    ->subcompile($trait->getNode('template'))
+                    ->raw(".', ")
+                    PHP;
+                $replacement = <<<'PHP'
+                    ->write("throw new RuntimeError(sprintf('Block \"%s\" is not defined in trait \"%s\".', ")
+                    ->string($key)
+                    ->raw(', ')
+                    ->subcompile($trait->getNode('template'))
+                    ->raw('), ')
+                    PHP;
+
+                $content = str_replace(str_replace("\n", '', $original), $replacement, $content, $replacements);
+                if (1 !== $replacements) {
+                    throw new RuntimeException('Expected exactly one match for the Twig CVE-2026-46633 backport.');
+                }
             }
 
             if (stristr($filePath, 'GetAttrExpression.php')) {
