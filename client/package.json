@@ -20,7 +20,7 @@
     "tailwindcss": "^3.4.19",
     "typescript": "^5.9.3",
     "uuid": "11.1.1",
-    "vite": "8.0.16",
+    "vite": "8.1.6",
     "vue-tsc": "^3.2.6"
   },
   "dependencies": {
@@ -30,7 +30,7 @@
     "@podlove/utils": "5.12.2",
     "@podlove/web-player": "^5.13.0",
     "@popperjs/core": "^2.11.8",
-    "axios": "1.18.0",
+    "axios": "1.20.0",
     "lodash": "^4.17.23",
     "redux": "^5.0.1",
     "redux-actions": "^3.0.3",
@@ -41,7 +41,6 @@
     "vue3-popper": "^1.5.0"
   },
   "overrides": {
-    "brace-expansion": "2.1.4",
-    "svgo": "4.0.2"
+    "svgo": "4.1.0"
   }
 }

@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@popperjs/core": "2.11.8",
-    "axios": "1.18.0",
+    "axios": "1.20.0",
     "clipboard": "2.0.11",
     "file-saver": "^2.0.5",
     "js-sha256": "1.0.0",
@@ -23,14 +23,18 @@
     "vuedraggable": "^2.24.3"
   },
   "overrides": {
-    "brace-expansion": "1.1.18",
-    "fast-uri": "3.1.5",
-    "nanoid": "3.3.16",
+    "brace-expansion": "1.1.21",
+    "fast-uri": "3.1.9",
+    "nanoid": "3.3.18",
     "path-to-regexp": "0.1.13",
     "postcss": "8.5.25",
-    "shell-quote": "1.10.0",
-    "svgo": "2.8.3",
-    "websocket-driver": "0.7.5",
-    "ws": "8.21.1"
+    "shell-quote": "1.11.0",
+    "svgo": "2.8.4",
+    "uuid": "11.1.1",
+    "webpack-dev-server": {
+      "webpack-dev-middleware": "7.4.6"
+    },
+    "websocket-driver": "0.8.3",
+    "ws": "8.23.1"
   }
 }

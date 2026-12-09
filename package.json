@@ -2,7 +2,7 @@
   "name": "podlove-publisher",
   "private": true,
   "devDependencies": {
-    "@wordpress/env": "^11.2.0"
+    "@wordpress/env": "11.16.0"
   },
   "scripts": {
     "wp-env": "wp-env",
@@ -14,5 +14,20 @@
     "wp-env:test:logs": "npx wp-env --config=.wp-env.test.json run cli -- tail -f /var/www/html/wp-content/debug.log",
     "wp-env:test:destroy": "npx wp-env destroy --config=.wp-env.test.json",
     "test": "wp-env --config=.wp-env.test.json run cli --env-cwd=wp-content/plugins/podlove-podcasting-plugin-for-wordpress vendor/bin/phpunit --configuration=phpunit.xml.dist"
+  },
+  "overrides": {
+    "@wordpress/env": {
+      "@wp-playground/cli": "3.1.54",
+      "rimraf": "6.1.4",
+      "simple-git": {
+        ".": "3.36.0",
+        "@simple-git/argv-parser": "2.0.1"
+      }
+    },
+    "@wp-playground/storage": {
+      "isomorphic-git": "1.38.8"
+    },
+    "qs": "6.16.2",
+    "ws": "8.23.1"
   }
 }

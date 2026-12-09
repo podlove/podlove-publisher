@@ -139,6 +139,7 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 * Restrict access to private contributor details and return Gravatar URLs in the v1 REST API.
 * Prevent disclosure of protected episode chapters, Open Graph metadata, and podcast feed entries.
+* Updated JavaScript dependencies to address known security vulnerabilities
 
 = 4.5.9 =
 
