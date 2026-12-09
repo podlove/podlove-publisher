@@ -11,6 +11,10 @@ let mix = require("laravel-mix");
  |
  */
 
+if (mix.inProduction()) {
+  mix.disableNotifications();
+}
+
 mix.js('src/app.js', 'dist/').vue()
   .combine(
     [
