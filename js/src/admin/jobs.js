@@ -7,6 +7,28 @@ var PODLOVE = PODLOVE || {};
  */
 (function($){
 
+    const jobTimeUnits = [
+        ['year', 365 * 24 * 60 * 60],
+        ['month', 30 * 24 * 60 * 60],
+        ['day', 24 * 60 * 60],
+        ['hour', 60 * 60],
+        ['minute', 60],
+    ];
+    let relativeTimeFormatter;
+
+    function updateJobTime(time) {
+        const finishedAt = new Date(time.dateTime);
+
+        if (!relativeTimeFormatter) {
+            time.textContent = finishedAt.toLocaleString();
+            return;
+        }
+
+        const elapsedSeconds = Math.max(0, (Date.now() - finishedAt.getTime()) / 1000);
+        const [unit, secondsPerUnit] = jobTimeUnits.find(([, seconds]) => elapsedSeconds >= seconds) || ['second', 1];
+        time.textContent = relativeTimeFormatter.format(-Math.floor(elapsedSeconds / secondsPerUnit), unit);
+    }
+
     PODLOVE.Jobs = function() {};
 
     PODLOVE.Jobs.create = function(name, args, callback) {
@@ -73,21 +95,25 @@ var PODLOVE = PODLOVE || {};
                     .html(" " + percent + "%")
                     .prepend(spinner.clone());
             } else {
-                var t, datetime;
+                const duration = Math.round(status.active_run_time);
+                const message = wp.i18n._n(
+                    'Finished in %d second',
+                    'Finished in %d seconds',
+                    duration,
+                    'podlove-podcasting-plugin-for-wordpress'
+                );
+                const info = $('<small>', { class: 'podlove-recent-job-info' }).text(wp.i18n.sprintf(message, duration));
 
-                try {
-                    // try our best to parse the time but don't sweat if it fails
-                    t = status.updated_at.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
-                    datetime = (new Date(Date.UTC(t[1], t[2]-1, t[3], t[4], t[5], t[6]))).toISOString();
-                } catch (e) {
-                   datetime = "";
+                // Job timestamps are stored in UTC.
+                const finishedAt = new Date(String(status.updated_at || '').replace(' ', 'T') + 'Z');
+                if (!Number.isNaN(finishedAt.getTime())) {
+                    const time = document.createElement('time');
+                    time.dateTime = finishedAt.toISOString();
+                    updateJobTime(time);
+                    info.append(' ', time);
                 }
 
-                wrapper
-                    .empty()
-                    .append("<small class=\"podlove-recent-job-info\">" + wp.i18n.sprintf(wp.i18n._n('Finished in %d second', 'Finished in %d seconds', Math.round(status.active_run_time), 'podlove-podcasting-plugin-for-wordpress'), Math.round(status.active_run_time)) + " <time class=\"timeago\" datetime=\"" + datetime + "\"></time></small>.")
-
-                $("time.timeago").timeago();
+                wrapper.empty().append(info.append('.'));
                 renderButton();
             }
         };
@@ -137,7 +163,27 @@ var PODLOVE = PODLOVE || {};
     }
 
     $(document).ready(function() {
-        $(".podlove-job").each(PODLOVE.Jobs.Tools.init);
+        const tools = $('.podlove-job');
+        if (!tools.length) {
+            return;
+        }
+
+        if (typeof Intl !== 'undefined' && typeof Intl.RelativeTimeFormat === 'function') {
+            const options = { numeric: 'auto' };
+            try {
+                relativeTimeFormatter = new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, options);
+            } catch (error) {
+                relativeTimeFormatter = new Intl.RelativeTimeFormat(undefined, options);
+            }
+
+            window.setInterval(function () {
+                tools.find('.podlove-recent-job-info time').each(function () {
+                    updateJobTime(this);
+                });
+            }, 60000);
+        }
+
+        tools.each(PODLOVE.Jobs.Tools.init);
     })
 
 }(jQuery));

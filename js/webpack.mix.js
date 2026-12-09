@@ -22,7 +22,6 @@ mix.js('src/app.js', 'dist/').vue()
       "node_modules/js-sha256/build/sha256.min.js",
       "admin/chosen/chosen.jquery.min.js",
       "admin/chosen/chosenImage.jquery.js",
-      "src/admin/timeago.jquery.js",
       "src/admin/jquery.count_characters.js",
       "src/admin/podlove_data_table.js",
       "src/admin/episode.js",
