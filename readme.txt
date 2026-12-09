@@ -129,6 +129,7 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 * Use the browser’s built-in color picker in the Subscribe Button widget.
 * Localize relative timestamps for completed jobs on the Tools screen.
+* Reduce the SVG file sizes of the Episodes and Podlove icons in the WordPress admin menu.
 
 **Fixed**
 
