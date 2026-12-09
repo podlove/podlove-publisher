@@ -36,10 +36,16 @@ class FeedHtmlOptimizationTest extends WP_UnitTestCase
 
         $prepared = \Podlove\Feeds\prepare_content_encoded($content, true);
 
-        $this->assertStringContainsString('<img src="https://example.com/image.jpg" alt="Cover"', $prepared);
-        $this->assertStringNotContainsString('class=', $prepared);
-        $this->assertStringNotContainsString('loading=', $prepared);
-        $this->assertStringNotContainsString('aria-hidden=', $prepared);
+        $document = new DOMDocument();
+        $document->loadHTML($prepared);
+        $image = $document->getElementsByTagName('img')->item(0);
+
+        $this->assertInstanceOf(DOMElement::class, $image);
+        $this->assertSame('https://example.com/image.jpg', $image->getAttribute('src'));
+        $this->assertSame('Cover', $image->getAttribute('alt'));
+        $this->assertFalse($image->hasAttribute('class'));
+        $this->assertFalse($image->hasAttribute('loading'));
+        $this->assertFalse($image->hasAttribute('aria-hidden'));
     }
 
     public function testPrepareContentEncodedAlwaysRemovesStyleTags()
