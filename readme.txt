@@ -128,6 +128,7 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 = 4.5.10 =
 
 * Use the browser’s built-in color picker in the Subscribe Button widget.
+* Localize relative timestamps for completed jobs on the Tools screen.
 
 **Fixed**
 
