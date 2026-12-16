@@ -108,11 +108,10 @@ function podlove_get_deprecation_context($context)
 
             break;
         case 'post':
-            return sprintf(
-                '<a href="%s">%s</a>',
-                esc_url(get_edit_post_link($context['id'])),
-                sprintf('post "%s"', esc_html(get_the_title($context['id'])))
-            );
+            $link = get_edit_post_link($context['id']);
+            $title = sprintf('post "%s"', esc_html(get_the_title($context['id'])));
+
+            return $link ? sprintf('<a href="%s">%s</a>', esc_url($link), $title) : $title;
 
             break;
 

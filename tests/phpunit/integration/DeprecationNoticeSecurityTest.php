@@ -10,6 +10,8 @@ class DeprecationNoticeSecurityTest extends WP_UnitTestCase
     public function testMatchedShortcodeAndTitleAreRenderedAsText(): void
     {
         $id = self::factory()->post->create(['post_title' => '<em>Episode</em>']);
+        wp_set_current_user(0);
+        $this->assertSame('post "&lt;em&gt;Episode&lt;/em&gt;"', podlove_get_deprecation_context(['type' => 'post', 'id' => $id]));
         $match = '[podlove-episode-summary <span data-client="podlove">{{ 1 + 2 }}</span>]';
 
         ob_start();
