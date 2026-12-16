@@ -2,64 +2,80 @@
 
 namespace Podlove\Modules\Contributors\Settings;
 
+use Podlove\Modules\Contributors\Model\Contributor;
 use Podlove\Modules\Contributors\Model\ContributorGroup;
 use Podlove\Modules\Contributors\Model\ContributorRole;
 use Podlove\Modules\Contributors\Model\DefaultContribution;
 
 class ContributorDefaults
 {
-    public static $pagehook;
-
-    public function __construct($handle)
-    {
-        add_action('admin_init', [$this, 'process_form']);
-    }
+    private const NONCE_ACTION = 'update_podlove_contributor_defaults';
 
     public function process_form()
     {
-        if (!isset($_REQUEST['podlove_contributor_defaults'])) {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+            || ($_POST['action'] ?? '') !== 'save'
+            || !isset($_POST['podlove_contributor_defaults'])
+            || !current_user_can('podlove_manage_contributors')) {
             return;
         }
 
-        $action = (isset($_REQUEST['action'])) ? $_REQUEST['action'] : null;
-
-        if ($action === 'save') {
-            $this->save_setting();
+        $nonce = $_POST['_podlove_nonce'] ?? '';
+        if (!is_string($nonce) || !wp_verify_nonce($nonce, self::NONCE_ACTION)) {
+            return;
         }
-    }
 
-    public function save_setting()
-    {
-        $contributor_appearances = $_REQUEST['podlove_contributor_defaults']['contributor'];
+        $rows = $_POST['podlove_contributor_defaults']['contributor'] ?? null;
+        if (!is_array($rows) || !$rows) {
+            return;
+        }
+
+        // Validate the entire replacement before deleting any existing defaults.
+        $defaults = [];
+        foreach ($rows as $row) {
+            if (!is_array($row) || count($row) !== 1) {
+                return;
+            }
+
+            $id = key($row);
+            $fields = current($row);
+            if (!is_int($id) || $id < 1 || !is_array($fields)
+                || ($fields['id'] ?? null) !== (string) $id || !Contributor::find_by_id($id)) {
+                return;
+            }
+
+            $default = new DefaultContribution();
+            $default->contributor_id = $id;
+            $default->position = count($defaults);
+            foreach (['role' => ContributorRole::class, 'group' => ContributorGroup::class] as $field => $model) {
+                $slug = $fields[$field] ?? '';
+                if ($slug === '') {
+                    continue;
+                }
+
+                if (!is_string($slug) || !($entity = $model::find_one_by_slug(wp_unslash($slug)))) {
+                    return;
+                }
+
+                $default->{$field.'_id'} = $entity->id;
+            }
+
+            if (isset($fields['comment'])) {
+                if (!is_string($fields['comment'])) {
+                    return;
+                }
+                $default->comment = sanitize_textarea_field(wp_unslash($fields['comment']));
+            }
+
+            $defaults[] = $default;
+        }
 
         foreach (DefaultContribution::all() as $contribution) {
             $contribution->delete();
         }
 
-        $position = 0;
-        foreach ($contributor_appearances as $contributor_appearance) {
-            foreach ($contributor_appearance as $contributor_id => $contributor) {
-                $c = new DefaultContribution();
-
-                if (isset($contributor['role']) && ($role = ContributorRole::find_one_by_slug($contributor['role']))) {
-                    $c->role_id = $role->id;
-                }
-
-                if (isset($contributor['group']) && ($group = ContributorGroup::find_one_by_slug($contributor['group']))) {
-                    $c->group_id = $group->id;
-                }
-
-                $c->contributor_id = $contributor_id;
-
-                if (isset($contributor['comment'])) {
-                    $c->comment = is_scalar($contributor['comment'])
-                        ? sanitize_textarea_field(wp_unslash((string) $contributor['comment']))
-                        : '';
-                }
-
-                $c->position = $position++;
-                $c->save();
-            }
+        foreach ($defaults as $default) {
+            $default->save();
         }
     }
 
@@ -70,9 +86,10 @@ class ContributorDefaults
 			<p>
 				<?php _e('Default Contributors will be automatically added to the list of contributors for new episodes.', 'podlove-podcasting-plugin-for-wordpress'); ?>
 			</p>
-			<form method="post" action="admin.php?page=podlove_contributor_settings&amp;action=save" id="contributor_default_form">
-			<?php
-                $this->default_contrib_form(); ?>
+			<form method="post" action="admin.php?page=podlove_contributor_settings" id="contributor_default_form">
+			<input type="hidden" name="action" value="save" />
+			<?php wp_nonce_field(self::NONCE_ACTION, '_podlove_nonce'); ?>
+			<?php $this->default_contrib_form(); ?>
 			<p>
 				<input type="submit" name="submit" id="submit" class="button button-primary" value="<?php _e('Save Changes', 'podlove-podcasting-plugin-for-wordpress'); ?>"  />
 			</p>

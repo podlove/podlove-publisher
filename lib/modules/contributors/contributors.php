@@ -835,12 +835,14 @@ class Contributors extends \Podlove\Modules\Base
 
     public function feed_process($feed_id, $action)
     {
-        if (!$_POST) {
+        $filter = $_POST['podlove_feed']['contributor_filter'] ?? null;
+        if (!current_user_can('manage_options') || !is_array($filter)
+            || !is_scalar($filter['group'] ?? null) || !is_scalar($filter['role'] ?? null)) {
             return;
         }
 
-        $group = $_POST['podlove_feed']['contributor_filter']['group'];
-        $role = $_POST['podlove_feed']['contributor_filter']['role'];
+        $group = absint($filter['group']);
+        $role = absint($filter['role']);
         $option_name = 'podlove_feed_'.$feed_id.'_contributor_filter';
 
         update_option($option_name, ['group' => $group, 'role' => $role]);

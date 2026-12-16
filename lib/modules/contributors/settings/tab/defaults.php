@@ -27,6 +27,6 @@ class Defaults extends Tab
 
     public function getObject()
     {
-        return new \Podlove\Modules\Contributors\Settings\ContributorDefaults('podlove_contributor_settings');
+        return new \Podlove\Modules\Contributors\Settings\ContributorDefaults();
     }
 }

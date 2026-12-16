@@ -27,8 +27,12 @@ class ContributorSettings
             [$this, 'page']
         );
 
-        $is_settings_page = filter_input(INPUT_GET, 'page') == 'podlove_contributor_settings';
-        $is_settings_update_request = filter_input(INPUT_POST, 'option_page') == ContributorSettings::$pagehook;
+        if (!self::$pagehook || !current_user_can('podlove_manage_contributors')) {
+            return;
+        }
+
+        $is_settings_page = filter_input(INPUT_GET, 'page') === 'podlove_contributor_settings';
+        $is_settings_update_request = filter_input(INPUT_POST, 'option_page') === self::$pagehook;
 
         if ($is_settings_page || $is_settings_update_request) {
             $tabs = new Tabs(__('Contributors', 'podlove-podcasting-plugin-for-wordpress'));
