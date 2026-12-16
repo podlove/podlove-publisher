@@ -810,7 +810,7 @@ class Contributors extends \Podlove\Modules\Base
 						<option value=""></option>
 						<?php
                             foreach ($contributors_groups as $group) {
-                                echo "<option value='".$group->id."' ".($group->id == $selected_filter['group'] ? 'selected' : '').'>'.$group->title.'</option>';
+                                printf('<option value="%d" %s>%s</option>', $group->id, selected($selected_filter['group'] ?? '', $group->id, false), esc_html($group->title));
                             } ?>
 					</select>
 					<?php echo __('Group', 'podlove-podcasting-plugin-for-wordpress'); ?>
@@ -819,7 +819,7 @@ class Contributors extends \Podlove\Modules\Base
 						<option value=""></option>
 						<?php
                             foreach ($contributors_roles as $role) {
-                                echo "<option value='".$role->id."' ".($role->id == $selected_filter['role'] ? 'selected' : '').'>'.$role->title.'</option>';
+                                printf('<option value="%d" %s>%s</option>', $role->id, selected($selected_filter['role'] ?? '', $role->id, false), esc_html($role->title));
                             } ?>
 					</select>
 					<?php echo __('Role', 'podlove-podcasting-plugin-for-wordpress'); ?>

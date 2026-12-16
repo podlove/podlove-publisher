@@ -16,6 +16,65 @@ use Podlove\Modules\Contributors\Settings\ContributorDefaults;
  */
 class ContributorDefaultsAccessTest extends WP_UnitTestCase
 {
+    public function testTeamRequiresPermissionAndSanitizesRows(): void
+    {
+        podlove_setup_database_tables();
+        Contributor::build();
+        ContributorGroup::build();
+        ContributorRole::build();
+        ShowContribution::build();
+        EpisodeContribution::build();
+        $person = new Contributor();
+        $person->realname = 'Team member';
+        $person->save();
+        $id = (int) $person->id;
+        $tab = new \Podlove\Modules\Contributors\Settings\PodcastContributorsSettingsTab('team', 'Team');
+        $before = get_option('podlove_podcast');
+        $user = wp_set_current_user(self::factory()->user->create(['role' => 'subscriber']));
+        $_REQUEST['podlove_tab'] = 'team';
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = [
+            '_podlove_nonce' => wp_create_nonce('update_podcast_contributors_team'),
+            'podlove_podcast' => ['contributor' => [
+                ['undefined' => []],
+                [$id => ['id' => (string) $id, 'comment' => '<b>Hello</b>', 'extra' => 'discard']],
+            ]],
+        ];
+        $tab->process_form();
+        $this->assertSame($before, get_option('podlove_podcast'));
+        add_filter('wp_redirect', '__return_false');
+        $user->add_cap('administrator');
+        $user->add_cap('podlove_manage_contributors');
+        $tab->process_form();
+        $this->assertSame([[$id => ['id' => $id, 'comment' => 'Hello']]], get_option('podlove_podcast')['contributor']);
+    }
+
+    public function testFeedOptionLabelsArePlainText(): void
+    {
+        ContributorGroup::build();
+        ContributorRole::build();
+        foreach ([new ContributorGroup(), new ContributorRole()] as $entity) {
+            $entity->title = '<em>Team</em>';
+            $entity->save();
+        }
+        $_REQUEST['feed'] = '123';
+        $wrapper = new class {
+            public $html;
+
+            public function subheader($title) {}
+
+            public function callback($name, $args)
+            {
+                ob_start();
+                $args['callback']();
+                $this->html = ob_get_clean();
+            }
+        };
+        Contributors::instance()->feed_settings($wrapper);
+        $this->assertSame(2, substr_count($wrapper->html, '&lt;em&gt;Team&lt;/em&gt;'));
+        $this->assertStringNotContainsString('<em>Team</em>', $wrapper->html);
+    }
+
     public function testFeedFiltersRequireFeedManagementAndStoreIntegerIds(): void
     {
         $post = $_POST;
@@ -97,6 +156,7 @@ class ContributorDefaultsAccessTest extends WP_UnitTestCase
             }
 
             $_POST = $_REQUEST;
+            $_POST['podlove_contributor_defaults']['contributor'][] = ['undefined' => ['id' => 'undefined']];
             $handler->process_form();
             $defaults = DefaultContribution::all();
             $this->assertCount(1, $defaults);

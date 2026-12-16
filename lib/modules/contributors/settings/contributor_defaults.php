@@ -2,7 +2,6 @@
 
 namespace Podlove\Modules\Contributors\Settings;
 
-use Podlove\Modules\Contributors\Model\Contributor;
 use Podlove\Modules\Contributors\Model\ContributorGroup;
 use Podlove\Modules\Contributors\Model\ContributorRole;
 use Podlove\Modules\Contributors\Model\DefaultContribution;
@@ -25,48 +24,26 @@ class ContributorDefaults
             return;
         }
 
-        $rows = $_POST['podlove_contributor_defaults']['contributor'] ?? null;
-        if (!is_array($rows) || !$rows) {
+        $rows = ContributorRows::sanitize($_POST['podlove_contributor_defaults']['contributor'] ?? null);
+        if (!$rows) {
             return;
         }
 
-        // Validate the entire replacement before deleting any existing defaults.
         $defaults = [];
         foreach ($rows as $row) {
-            if (!is_array($row) || count($row) !== 1) {
-                return;
-            }
-
-            $id = key($row);
             $fields = current($row);
-            if (!is_int($id) || $id < 1 || !is_array($fields)
-                || ($fields['id'] ?? null) !== (string) $id || !Contributor::find_by_id($id)) {
-                return;
-            }
-
             $default = new DefaultContribution();
-            $default->contributor_id = $id;
+            $default->contributor_id = key($row);
             $default->position = count($defaults);
-            foreach (['role' => ContributorRole::class, 'group' => ContributorGroup::class] as $field => $model) {
-                $slug = $fields[$field] ?? '';
-                if ($slug === '') {
-                    continue;
-                }
-
-                if (!is_string($slug) || !($entity = $model::find_one_by_slug(wp_unslash($slug)))) {
-                    return;
-                }
-
-                $default->{$field.'_id'} = $entity->id;
+            if (isset($fields['role'])) {
+                $default->role_id = ContributorRole::find_one_by_slug($fields['role'])->id;
             }
-
+            if (isset($fields['group'])) {
+                $default->group_id = ContributorGroup::find_one_by_slug($fields['group'])->id;
+            }
             if (isset($fields['comment'])) {
-                if (!is_string($fields['comment'])) {
-                    return;
-                }
-                $default->comment = sanitize_textarea_field(wp_unslash($fields['comment']));
+                $default->comment = $fields['comment'];
             }
-
             $defaults[] = $default;
         }
 
