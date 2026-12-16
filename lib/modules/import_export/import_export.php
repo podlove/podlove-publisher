@@ -18,6 +18,9 @@ class Import_Export extends \Podlove\Modules\Base
 
     public function load()
     {
+        add_action('podlove_expire_private_file', [PrivateFiles::class, 'remove']);
+        add_action('cron_job_worker', [PrivateFiles::class, 'cleanupImports'], 20);
+
         add_action('admin_init', function () {
             Export\PodcastExporter::init();
             Import\PodcastImporter::init();

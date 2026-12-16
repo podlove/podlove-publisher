@@ -2,6 +2,8 @@
 
 namespace Podlove\Modules\ImportExport\Export;
 
+use Podlove\Modules\ImportExport\PrivateFiles;
+
 class TrackingExporter
 {
     public static function init()
@@ -27,12 +29,13 @@ class TrackingExporter
                 exit;
             }
 
-            $lock = fopen(self::get_tracking_export_file_path().'.lock', 'c');
-            if (!$lock || !flock($lock, LOCK_SH | LOCK_NB)) {
+            $lock = self::openLock();
+            if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
                 wp_die(__('Tracking export is busy. Please try again shortly.', 'podlove-podcasting-plugin-for-wordpress'));
             }
 
-            if (!get_transient('podlove_tracking_export_finished') || !is_readable(self::get_tracking_export_file_path())) {
+            $path = get_transient('podlove_tracking_export_finished');
+            if (!PrivateFiles::owns($path) || !is_readable($path)) {
                 wp_die(__('No completed tracking export is available. Please export again.', 'podlove-podcasting-plugin-for-wordpress'));
             }
 
@@ -42,16 +45,12 @@ class TrackingExporter
             header('Cache-control: private');
             header('Expires: -1');
 
-            readfile(TrackingExporter::get_tracking_export_file_path());
+            if (readfile($path) === filesize($path)) {
+                delete_transient('podlove_tracking_export_finished');
+                PrivateFiles::remove($path);
+            }
             exit;
         }
-    }
-
-    public static function get_tracking_export_file_path()
-    {
-        $upload_dir = wp_upload_dir();
-
-        return $upload_dir['basedir'].DIRECTORY_SEPARATOR.'tracking.tmp';
     }
 
     public static function export_tracking()
@@ -67,7 +66,7 @@ class TrackingExporter
         }
 
         // A file lock is released even if the worker is terminated. Stale progress must not block retries.
-        $lock = fopen(self::get_tracking_export_file_path().'.lock', 'c');
+        $lock = self::openLock();
         if (!$lock) {
             wp_send_json_error(null, 500);
         }
@@ -77,11 +76,18 @@ class TrackingExporter
         }
 
         ignore_user_abort(true);
+        PrivateFiles::remove(get_transient('podlove_tracking_export_finished'));
         delete_transient('podlove_tracking_export_finished');
         delete_transient('podlove_tracking_export_error');
+        $path = PrivateFiles::create();
+        if (!$path) {
+            wp_send_json_error(null, 500);
+        }
+
         $completed = false;
-        register_shutdown_function(function () use (&$completed, $lock) {
+        register_shutdown_function(function () use (&$completed, $lock, $path) {
             if (!$completed) {
+                PrivateFiles::remove($path);
                 set_transient('podlove_tracking_export_error', true, DAY_IN_SECONDS);
             }
             delete_option('podlove_tracking_export_all');
@@ -97,7 +103,7 @@ class TrackingExporter
         $lastId = 0;
         $progress = 0;
 
-        $fp = gzopen(self::get_tracking_export_file_path(), 'w');
+        $fp = gzopen($path, 'w');
 
         if (!$fp || $wpdb->last_error) {
             wp_send_json_error(null, 500);
@@ -145,8 +151,10 @@ class TrackingExporter
             wp_send_json_error(null, 500);
         }
 
+        if (!set_transient('podlove_tracking_export_finished', $path, DAY_IN_SECONDS)) {
+            wp_send_json_error(null, 500);
+        }
         $completed = true;
-        set_transient('podlove_tracking_export_finished', true, DAY_IN_SECONDS);
         delete_option('podlove_tracking_export_all');
         delete_option('podlove_tracking_export_progress');
         wp_send_json_success();
@@ -159,7 +167,7 @@ class TrackingExporter
         }
 
         // Detect workers killed without executing PHP shutdown handlers.
-        $lock = fopen(self::get_tracking_export_file_path().'.lock', 'c');
+        $lock = self::openLock();
         if ($lock) {
             if (flock($lock, LOCK_EX | LOCK_NB)) {
                 if (get_option('podlove_tracking_export_all') !== false) {
@@ -176,9 +184,17 @@ class TrackingExporter
             'all' => get_option('podlove_tracking_export_all'),
             'progress' => get_option('podlove_tracking_export_progress'),
             'error' => (bool) get_transient('podlove_tracking_export_error'),
-            'finished' => (bool) get_transient('podlove_tracking_export_finished'),
+            'finished' => PrivateFiles::owns(get_transient('podlove_tracking_export_finished')),
         ]);
         exit;
+    }
+
+    private static function openLock()
+    {
+        // Keep one stable inode for competing workers, independent of the disposable exports.
+        $dir = PrivateFiles::directory();
+
+        return $dir ? fopen($dir.'/tracking.lock', 'c') : false;
     }
 
     private static function getDownloadFileName()

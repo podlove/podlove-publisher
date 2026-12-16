@@ -5,6 +5,7 @@ namespace Podlove\Modules\ImportExport\Export;
 class PodcastExporter
 {
     public const XML_NAMESPACE = 'http://podlove.org/podlove-podcast-publisher/export';
+    public const MODULE_CREDENTIALS = ['auphonic_api_key', 'auphonic_manual_api_key', 'plus_api_token', 'slack_api_token'];
     private $compression = false;
 
     public function __construct()
@@ -154,7 +155,13 @@ class PodcastExporter
 
         $xml_group = $xml->addChild('xmlns:wpe:options');
         foreach ($options as $option_name) {
+            if (in_array($option_name, ['podlove_import_file', 'podlove_import_tracking_file'], true)) {
+                continue;
+            }
             $value = get_option($option_name);
+            if (is_array($value)) {
+                $value = array_diff_key($value, array_flip(self::MODULE_CREDENTIALS));
+            }
             if ($value !== false) {
                 if (is_array($value)) {
                     foreach ($value as $k => $v) {
