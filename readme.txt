@@ -125,6 +125,18 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 == Changelog ==
 
+= 4.5.11 =
+
+**Fixed**
+
+* Prevent stored cross-site scripting in dashboard notices and contributor filters on the Feeds page.
+* Keep new tracking exports and import files private and remove them after use or expiry.
+* Exclude known module API credentials from podcast exports.
+* Protect contributor defaults and podcast team settings against unauthorized changes.
+* Ignore empty rows when saving contributors.
+* Restrict test notification emails to authorized users who can access the selected episode.
+* Avoid a PHP warning when a dashboard notice references a post the viewer cannot edit.
+
 = 4.5.10 =
 
 * Use the browser’s built-in color picker in the Subscribe Button widget.
