@@ -20,7 +20,6 @@ export default defineConfig({
   root: path.resolve(__dirname),
   resolve: {
     alias: {
-      vue: 'vue/dist/vue.esm-bundler.js',
       '@store': path.resolve(root, 'src', 'store'),
       '@components': path.resolve(root, 'src', 'components'),
       '@types': path.resolve(root, 'src', 'types'),
