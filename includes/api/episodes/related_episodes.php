@@ -312,7 +312,9 @@ class WP_REST_PodloveEpisodeRelated_Controller extends \WP_REST_Controller
             $relation->right_episode_id = $related_id;
         }
 
-        $relation->save();
+        if ($relation->save() === false) {
+            return new \Podlove\Api\Error\NotSaved('episode relation');
+        }
 
         return new \Podlove\Api\Response\OkResponse([
             'status' => 'ok'
@@ -505,7 +507,9 @@ class WP_REST_PodloveEpisodeRelated_Controller extends \WP_REST_Controller
         $relation = new EpisodeRelation();
         $relation->left_episode_id = $id;
         $relation->right_episode_id = $related_id;
-        $relation->save();
+        if ($relation->save() === false) {
+            return new \Podlove\Api\Error\NotSaved('episode relation');
+        }
 
         return $relation->id;
     }

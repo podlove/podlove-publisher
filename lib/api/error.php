@@ -115,3 +115,21 @@ class InternalServerError extends \WP_Error
         parent::__construct($code, $message, ['status' => 500]);
     }
 }
+
+class NotSaved extends \WP_Error
+{
+    /**
+     * A database write failed. The database error is logged by the model, not sent to the client.
+     *
+     * @param string $what what could not be saved, for example "episode"
+     */
+    public function __construct($what)
+    {
+        $message = sprintf(
+            // translators: %s: what could not be saved, for example "episode"
+            __('The %s could not be saved.', 'podlove-podcasting-plugin-for-wordpress'),
+            $what
+        );
+        parent::__construct('podlove_not_saved', esc_html($message), ['status' => 500]);
+    }
+}

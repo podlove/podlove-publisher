@@ -52,10 +52,12 @@ class EpisodeContribution extends Base
 
     public function save()
     {
-        parent::save();
+        $result = parent::save();
         if ($contributor = $this->getContributor()) {
             $contributor->calcContributioncount();
         }
+
+        return $result;
     }
 
     public function delete()
