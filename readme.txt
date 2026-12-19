@@ -129,6 +129,7 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 **Fixed**
 
+* Keep background jobs running when a podcast or tracking import file expires or goes missing.
 * Ignore empty rows when saving contributors.
 * Avoid a PHP warning when a dashboard notice references a post the viewer cannot edit.
 * Store the Apple Podcasts (iTunes) feed ID as `BIGINT`: current ten-digit IDs were capped at 2147483647, which produced wrong `atom:link rel="me"` and subscribe button links.

@@ -1,6 +1,10 @@
 <?php
 
+use Podlove\Jobs\CronJobRunner;
+use Podlove\Model\Job;
 use Podlove\Modules\ImportExport\Export\PodcastExporter;
+use Podlove\Modules\ImportExport\Import\PodcastImportEpisodesJob;
+use Podlove\Modules\ImportExport\Import\TrackingImporterJob;
 use Podlove\Modules\ImportExport\PrivateFiles;
 
 /**
@@ -10,6 +14,48 @@ use Podlove\Modules\ImportExport\PrivateFiles;
  */
 class ImportExportStorageTest extends WP_UnitTestCase
 {
+    public function testWorkerSkipsExpiredAndMissingImportsAndContinues()
+    {
+        $start = CronJobRunner::$requestTime;
+        CronJobRunner::$requestTime = microtime(true);
+        delete_option('podlove_import_file');
+        update_option('podlove_import_tracking_file', sys_get_temp_dir().'/'.wp_generate_uuid4());
+
+        try {
+            // The expired record must be discarded before trying to construct its class.
+            $expired = $this->queueJob('UnavailableImportJob', 5 * HOUR_IN_SECONDS);
+            $podcast = $this->queueJob(PodcastImportEpisodesJob::class, 60);
+            $tracking = $this->queueJob(TrackingImporterJob::class, 30);
+            $next = $this->queueJob(ImportQueueTestJob::class, 0);
+
+            CronJobRunner::work_jobs();
+
+            foreach ([$expired, $podcast, $tracking] as $id) {
+                $this->assertEmpty(Job::find_by_id($id));
+            }
+            $this->assertTrue(Job::find_by_id($next)->is_finished());
+            $this->assertFalse(get_transient('podlove_process_lock'));
+        } finally {
+            CronJobRunner::$requestTime = $start;
+        }
+    }
+
+    public function testPodcastJobReadsPlainAndCompressedPrivateFiles()
+    {
+        $xml = '<podlove xmlns:wpe="'.PodcastExporter::XML_NAMESPACE.'"><wpe:episode/></podlove>';
+        foreach ([$xml, gzencode($xml)] as $contents) {
+            $path = PrivateFiles::create();
+
+            try {
+                file_put_contents($path, $contents);
+                update_option('podlove_import_file', $path);
+                $this->assertSame(1, (new PodcastImportEpisodesJob())->get_total_steps());
+            } finally {
+                PrivateFiles::remove($path);
+            }
+        }
+    }
+
     public function testCleanupWaitsForAllPodcastJobs()
     {
         $path = PrivateFiles::create();
@@ -85,5 +131,32 @@ class ImportExportStorageTest extends WP_UnitTestCase
         $this->assertStringContainsString('public-placeholder', $xml->asXML());
         $this->assertStringNotContainsString('secret-placeholder', $xml->asXML());
         $this->assertStringNotContainsString('import-placeholder', $xml->asXML());
+    }
+
+    private function queueJob($class, $age)
+    {
+        $job = new Job();
+        $job->class = wp_slash($class);
+        $job->created_at = gmdate('Y-m-d H:i:s', time() - $age);
+        $job->steps_total = 1;
+        $job->steps_progress = 0;
+        $job->save();
+
+        return $job->id;
+    }
+}
+
+class ImportQueueTestJob
+{
+    use \Podlove\Jobs\JobTrait;
+
+    public function get_total_steps()
+    {
+        return 1;
+    }
+
+    protected function do_step()
+    {
+        return 1;
     }
 }

@@ -135,40 +135,38 @@ class CronJobRunner
     {
         set_transient('podlove_jobs_last_spawn_runner', time(), DAY_IN_SECONDS);
 
-        $job = Job::load($job_id);
+        $record = Job::find_by_id($job_id);
 
-        // abort jobs that cannot finish
-        $created = strtotime($job->get_job()->created_at);
-        $diff = time() - $created;
+        try {
+            if (!$record) {
+                Log::get()->addDebug('[job] [id '.$job_id.'] runner tried to run job but it does not exist');
 
-        if ($diff > HOUR_IN_SECONDS * 4) {
-            $job->get_job()->delete();
-            \Podlove\Log::get()->addWarning('[job] [id '.$job_id.'] "'.$job->title().'" aborted because it ran too long');
+                return;
+            }
+
+            // Constructors may need import files that have already expired.
+            if (time() - strtotime($record->created_at) > 4 * HOUR_IN_SECONDS) {
+                throw new JobAborted('Job exceeded the four-hour limit.');
+            }
+
+            $job = $record->instantiate();
+            $record->increase_wakeup_count();
+
+            while (!$job->is_finished() && self::should_run_another_job()) {
+                $job->step();
+            }
+
+            if ($job->is_finished()) {
+                Log::get()->addDebug('[job] [id '.$job_id.'] done');
+            }
+
+            $record->increase_sleep_count();
+        } catch (JobAborted $e) {
+            $record->delete();
+            Log::get()->addWarning('[job] [id '.$job_id.'] '.$record->class.' aborted: '.$e->getMessage());
+        } finally {
             self::unlock_process();
-
-            return;
         }
-
-        if (!$job) {
-            \Podlove\Log::get()->addDebug('[job] [id '.$job_id.'] runner tried to run job but it does not exist');
-            self::unlock_process();
-
-            return;
-        }
-
-        $job->get_job()->increase_wakeup_count();
-
-        while (!$job->is_finished() && self::should_run_another_job()) {
-            $job->step();
-            // \Podlove\Log::get()->addDebug('[job] [id ' . $job_id . '] step');
-        }
-
-        if ($job->is_finished()) {
-            \Podlove\Log::get()->addDebug('[job] [id '.$job_id.'] done');
-        }
-
-        $job->get_job()->increase_sleep_count();
-        self::unlock_process();
 
         if (self::should_run_another_job()) {
             self::work_jobs();

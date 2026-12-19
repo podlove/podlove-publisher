@@ -124,20 +124,21 @@ class Job extends Base
     {
         $job = self::find_by_id($id);
 
-        if (!$job) {
-            return null;
-        }
+        return $job?->instantiate();
+    }
 
-        $job->args = $job->decode_serialized_property($job->args);
-        $job->state = $job->decode_serialized_property($job->state);
+    public function instantiate()
+    {
+        $this->args = $this->decode_serialized_property($this->args);
+        $this->state = $this->decode_serialized_property($this->state);
 
-        $classname = $job->class;
+        $classname = $this->class;
 
         if (!class_exists($classname)) {
             $classname = str_replace('\\\\', '\\', $classname);
         }
 
-        return new $classname($job->args, $job);
+        return new $classname($this->args, $this);
     }
 
     public function to_array()

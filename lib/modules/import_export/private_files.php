@@ -2,6 +2,7 @@
 
 namespace Podlove\Modules\ImportExport;
 
+use Podlove\Jobs\JobAborted;
 use Podlove\Model\Job;
 use Podlove\Modules\ImportExport\Import\PodcastImporter;
 use Podlove\Modules\ImportExport\Import\TrackingImporterJob;
@@ -71,6 +72,16 @@ class PrivateFiles
         }
 
         return true;
+    }
+
+    public static function openImport($option)
+    {
+        $path = get_option($option);
+        if (!is_string($path) || !is_file($path) || !($handle = @gzopen($path, 'r'))) {
+            throw new JobAborted('Import file is missing or unreadable.');
+        }
+
+        return $handle;
     }
 
     public static function owns($path)
