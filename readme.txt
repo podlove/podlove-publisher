@@ -129,7 +129,7 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 **Fixed**
 
-* REST API: report a failed save of an episode or its chapters (`500`, code `podlove_not_saved`) instead of answering `ok` although nothing was written.
+* REST API: report failed saves (`500`, code `podlove_not_saved`) instead of answering `ok` although nothing was written, and log the database error.
 
 = 4.5.9 =
 

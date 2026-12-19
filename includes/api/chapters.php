@@ -197,7 +197,7 @@ class WP_REST_PodloveChapters_Controller extends \WP_REST_Controller
         $chapters->setPrinter(new Printer\Mp4chaps());
         $episode->chapters = (string) $chapters;
         if ($episode->save() === false) {
-            return \Podlove\Api\Error\InternalServerError::not_saved('chapters', $episode->id);
+            return new \Podlove\Api\Error\NotSaved('chapters');
         }
 
         return new \Podlove\Api\Response\CreateResponse([
@@ -260,7 +260,7 @@ class WP_REST_PodloveChapters_Controller extends \WP_REST_Controller
         $chapters->setPrinter(new Printer\JSON());
         $episode->chapters = (string) $chapters;
         if ($episode->save() === false) {
-            return \Podlove\Api\Error\InternalServerError::not_saved('chapters', $episode->id);
+            return new \Podlove\Api\Error\NotSaved('chapters');
         }
 
         return new \Podlove\Api\Response\OkResponse([
@@ -288,7 +288,7 @@ class WP_REST_PodloveChapters_Controller extends \WP_REST_Controller
 
         $episode->chapters = '';
         if ($episode->save() === false) {
-            return \Podlove\Api\Error\InternalServerError::not_saved('chapters', $episode->id);
+            return new \Podlove\Api\Error\NotSaved('chapters');
         }
 
         return new \Podlove\Api\Response\OkResponse([

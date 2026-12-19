@@ -191,6 +191,8 @@ class EpisodesApiTest extends WP_UnitTestCase
         $episode = $this->create_episode();
         $table = Episode::table_name();
         $suppress = $wpdb->suppress_errors(true);
+        $log = new \PodlovePublisher_Vendor\Monolog\Handler\TestHandler();
+        \Podlove\Log::get()->pushHandler($log);
 
         // Simulate a migration that did not run: the model writes a column the table lacks.
         $wpdb->query("ALTER TABLE `{$table}` DROP COLUMN `slug_frozen`");
@@ -202,7 +204,16 @@ class EpisodesApiTest extends WP_UnitTestCase
 
             $this->assertEquals(500, $response->get_status());
             $this->assertEquals('podlove_not_saved', $response->as_error()->get_error_code());
+
+            // The database error is logged, not sent to the client.
+            $errors = array_values(array_filter($log->getRecords(), function ($record) {
+                return strpos($record['message'], 'Could not save') === 0;
+            }));
+            $this->assertCount(1, $errors);
+            $this->assertStringContainsString('slug_frozen', $errors[0]['context']['error']);
+            $this->assertStringNotContainsString('slug_frozen', $response->as_error()->get_error_message());
         } finally {
+            \Podlove\Log::get()->popHandler();
             $wpdb->query("ALTER TABLE `{$table}` ADD COLUMN `slug_frozen` TINYINT DEFAULT 0");
             $wpdb->suppress_errors($suppress);
         }

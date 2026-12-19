@@ -136,7 +136,9 @@ function episodes_update_api($request)
         $episode->soundbite_title = $title;
     }
 
-    $episode->save();
+    if ($episode->save() === false) {
+        return new \Podlove\Api\Error\NotSaved('episode');
+    }
 
     return new \WP_REST_Response(null, 200);
 }
@@ -943,7 +945,7 @@ class WP_REST_PodloveEpisode_Controller extends \WP_REST_Controller
         }
 
         if ($episode->save() === false) {
-            return \Podlove\Api\Error\InternalServerError::not_saved('episode', $episode->id);
+            return new \Podlove\Api\Error\NotSaved('episode');
         }
 
         // DEPRECATED: clients should validate themselves. Remove in v3.
@@ -976,7 +978,9 @@ class WP_REST_PodloveEpisode_Controller extends \WP_REST_Controller
         $file = MediaFile::find_or_create_by_episode_id_and_episode_asset_id($episode->id, $asset_id);
         $file->determine_file_size();
         $file->active = true;
-        $file->save();
+        if ($file->save() === false) {
+            return new \Podlove\Api\Error\NotSaved('media file');
+        }
 
         if ($file->size == 0) {
             return new \Podlove\Api\Response\OkResponse([
@@ -1013,7 +1017,9 @@ class WP_REST_PodloveEpisode_Controller extends \WP_REST_Controller
         $file = MediaFile::find_by_episode_id_and_episode_asset_id($episode->id, $asset_id);
         if ($file) {
             $file->active = false;
-            $file->save();
+            if ($file->save() === false) {
+                return new \Podlove\Api\Error\NotSaved('media file');
+            }
         } else {
             return new \Podlove\Api\Error\NotFound();
         }
@@ -1039,7 +1045,9 @@ class WP_REST_PodloveEpisode_Controller extends \WP_REST_Controller
 
         $file = MediaFile::find_or_create_by_episode_id_and_episode_asset_id($episode->id, $asset_id);
         $file->determine_file_size();
-        $file->save(false);
+        if ($file->save(false) === false) {
+            return new \Podlove\Api\Error\NotSaved('media file');
+        }
 
         if ($file->size == 0) {
             return new \Podlove\Api\Response\OkResponse([
