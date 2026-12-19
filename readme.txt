@@ -129,16 +129,19 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 **Fixed**
 
-* Prevent stored cross-site scripting in dashboard notices and contributor filters on the Feeds page.
-* Keep new tracking exports and import files private and remove them after use or expiry.
-* Exclude known module API credentials from podcast exports.
-* Protect contributor defaults and podcast team settings against unauthorized changes.
 * Ignore empty rows when saving contributors.
-* Restrict test notification emails to authorized users who can access the selected episode.
 * Avoid a PHP warning when a dashboard notice references a post the viewer cannot edit.
 * Store the Apple Podcasts (iTunes) feed ID as `BIGINT`: current ten-digit IDs were capped at 2147483647, which produced wrong `atom:link rel="me"` and subscribe button links.
 * REST API: report failed saves (`500`, code `podlove_not_saved`) instead of answering `ok` although nothing was written, and log the database error.
 * Add missing episode columns (such as `soundbite_title`) on databases whose episode table still uses the legacy COMPACT row format: when adding a column fails with "Row size too large", migrations and "Try to repair" now convert the table to the DYNAMIC row format and try again ([#1420](https://github.com/podlove/podlove-publisher/issues/1420)).
+
+**Security**
+
+* Prevent stored cross-site scripting in dashboard notices and contributor filters on the Feeds page.
+* Keep new tracking exports and import files private and remove them after use or expiry.
+* Exclude known module API credentials from podcast exports.
+* Protect contributor defaults and podcast team settings against unauthorized changes.
+* Restrict test notification emails to authorized users who can access the selected episode.
 
 = 4.5.10 =
 
