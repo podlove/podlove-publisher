@@ -136,6 +136,7 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 * Ignore empty rows when saving contributors.
 * Restrict test notification emails to authorized users who can access the selected episode.
 * Avoid a PHP warning when a dashboard notice references a post the viewer cannot edit.
+* Store the Apple Podcasts (iTunes) feed ID as `BIGINT`: current ten-digit IDs were capped at 2147483647, which produced wrong `atom:link rel="me"` and subscribe button links.
 
 = 4.5.10 =
 
