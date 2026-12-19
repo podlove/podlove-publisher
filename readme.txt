@@ -138,6 +138,7 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 * Avoid a PHP warning when a dashboard notice references a post the viewer cannot edit.
 * Store the Apple Podcasts (iTunes) feed ID as `BIGINT`: current ten-digit IDs were capped at 2147483647, which produced wrong `atom:link rel="me"` and subscribe button links.
 * REST API: report failed saves (`500`, code `podlove_not_saved`) instead of answering `ok` although nothing was written, and log the database error.
+* Add missing episode columns (such as `soundbite_title`) on databases whose episode table still uses the legacy COMPACT row format: when adding a column fails with "Row size too large", migrations and "Try to repair" now convert the table to the DYNAMIC row format and try again ([#1420](https://github.com/podlove/podlove-publisher/issues/1420)).
 
 = 4.5.10 =
 

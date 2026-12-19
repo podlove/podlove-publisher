@@ -1729,7 +1729,7 @@ function run_migrations_for_version($version)
                 'ALTER TABLE `%s` ADD COLUMN `slug_frozen` TINYINT DEFAULT 0',
                 Model\Episode::table_name()
             );
-            $wpdb->query($sql);
+            \podlove_do_migration_query($sql);
 
             break;
         case 162:

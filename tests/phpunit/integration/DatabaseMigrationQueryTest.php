@@ -90,4 +90,44 @@ class DatabaseMigrationQueryTest extends WP_UnitTestCase
         $this->assertSame('missing_table', $error['category']);
         $this->assertStringContainsString('ALTER TABLE', $error['query']);
     }
+
+    public function testAddColumnConvertsLegacyRowFormatWhenRowIsTooLarge()
+    {
+        global $wpdb;
+
+        $table = podlove_quote_migration_identifier($this->table);
+
+        // The episode table as old installations have it: created as COMPACT back when servers did not
+        // enforce the row size limit at CREATE time (strict mode off). Today adding a column fails.
+        $wpdb->query('SET SESSION innodb_strict_mode = OFF');
+        $wpdb->query(
+            "CREATE TABLE {$table} (
+                `id` INT NOT NULL AUTO_INCREMENT, `post_id` INT, `subtitle` TEXT, `summary` TEXT, `enable` INT,
+                `slug` VARCHAR(255), `duration` VARCHAR(255), `cover_art` VARCHAR(255), `chapters` TEXT,
+                `recording_date` DATETIME, `explicit` TINYINT, `license_name` TEXT, `license_url` TEXT, `title` TEXT,
+                `number` INT UNSIGNED, `type` VARCHAR(10), `soundbite_start` VARCHAR(255),
+                `soundbite_duration` VARCHAR(255), PRIMARY KEY (`id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 ROW_FORMAT=COMPACT"
+        );
+        $wpdb->query('SET SESSION innodb_strict_mode = ON');
+
+        $this->assertTrue(podlove_migration_table_has_legacy_row_format($this->table));
+
+        $result = podlove_do_migration_query("ALTER TABLE {$table} ADD COLUMN `soundbite_title` VARCHAR(255)");
+
+        $this->assertTrue($result);
+        $this->assertFalse(get_option('podlove_db_migration_error'));
+        $this->assertTrue(podlove_migration_column_exists($this->table, 'soundbite_title'));
+        $this->assertFalse(podlove_migration_table_has_legacy_row_format($this->table));
+    }
+
+    public function testDynamicTableIsNotTreatedAsLegacyRowFormat()
+    {
+        global $wpdb;
+
+        $table = podlove_quote_migration_identifier($this->table);
+        $wpdb->query("CREATE TABLE {$table} (`id` BIGINT) ENGINE=InnoDB ROW_FORMAT=DYNAMIC");
+
+        $this->assertFalse(podlove_migration_table_has_legacy_row_format($this->table));
+    }
 }
