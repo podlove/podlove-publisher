@@ -42,7 +42,7 @@ namespace Podlove;
 
 use Podlove\Jobs\CronJobRunner;
 
-define('Podlove\DATABASE_VERSION', 170);
+define('Podlove\DATABASE_VERSION', 171);
 define('Podlove\DATABASE_MIGRATION_NONCE_ACTION', 'podlove_database_migration');
 
 add_action('admin_init', '\Podlove\maybe_run_database_migrations');
@@ -1781,6 +1781,14 @@ function run_migrations_for_version($version)
             break;
         case 170:
             \podlove_add_capability_to_roles('podlove_use_auphonic', ['administrator', 'editor']);
+
+            break;
+        case 171:
+            // add services that were added to services.yml since the last sync (Codeberg, Nano)
+            if (Modules\Social\Model\Service::table_exists()) {
+                Modules\Social\Social::update_existing_services();
+                Modules\Social\Social::build_missing_services();
+            }
 
             break;
     }
