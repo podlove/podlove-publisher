@@ -22,6 +22,7 @@ class ContributorListTableTest extends WP_UnitTestCase
         Contributor::build();
         wp_set_current_user(self::factory()->user->create(['role' => 'administrator']));
         set_current_screen('podlove_contributor_settings');
+        $_POST['_podlove_search_nonce'] = wp_create_nonce('podlove_search_contributors');
     }
 
     public function tearDown(): void
@@ -53,6 +54,27 @@ class ContributorListTableTest extends WP_UnitTestCase
         $this->assertSame(['One'], $this->names());
         add_filter('podlove_contributor_list_table_search_db_columns', '__return_empty_array', 20);
         $this->assertSame([], $this->names());
+    }
+
+    public function testSearchFormIncludesDedicatedNonce(): void
+    {
+        ob_start();
+        (new Contributor_List_Table())->search_form();
+        $html = ob_get_clean();
+        $this->assertStringContainsString('name="_podlove_search_nonce"', $html);
+        $this->assertStringContainsString('value="'.$_POST['_podlove_search_nonce'].'"', $html);
+    }
+
+    public function testMissingOrInvalidNonceLeavesListUnfiltered(): void
+    {
+        $this->insert(['realname' => 'One']);
+        $_POST['s'] = 'Other';
+        unset($_POST['_podlove_search_nonce']);
+        $this->assertSame(['One'], $this->names());
+        $_POST['_podlove_search_nonce'] = wp_create_nonce('update_podcast_generic_settings');
+        $this->assertSame(['One'], $this->names());
+        $_POST['_podlove_search_nonce'] = ['invalid'];
+        $this->assertSame(['One'], $this->names());
     }
 
     private function insert(array $values): void

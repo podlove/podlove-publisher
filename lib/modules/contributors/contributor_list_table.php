@@ -4,6 +4,8 @@ namespace Podlove\Modules\Contributors;
 
 class Contributor_List_Table extends \Podlove\List_Table
 {
+    private const SEARCH_ACTION = 'podlove_search_contributors';
+
     public function __construct()
     {
         global $status, $page;
@@ -116,6 +118,7 @@ class Contributor_List_Table extends \Podlove\List_Table
     {
         ?>
 		<form method="post">
+		  <?php wp_nonce_field(self::SEARCH_ACTION, '_podlove_search_nonce', false); ?>
 		  <?php $this->search_box('search', 'search_id'); ?>
 		</form>
 		<?php
@@ -183,11 +186,13 @@ class Contributor_List_Table extends \Podlove\List_Table
             $order = 'DESC';
         }
 
-        // retrieve data
-        if (!is_string($_POST['s'] ?? null) || $_POST['s'] === '') {
+        $nonce = $_POST['_podlove_search_nonce'] ?? '';
+        $term = $_POST['s'] ?? '';
+        if (!is_string($term) || $term === ''
+            || !is_string($nonce) || !wp_verify_nonce(wp_unslash($nonce), self::SEARCH_ACTION)) {
             $data = Model\Contributor::all($orderby.' '.$order);
         } else {
-            $search = '%'.$wpdb->esc_like(wp_unslash($_POST['s'])).'%';
+            $search = '%'.$wpdb->esc_like(wp_unslash($term)).'%';
 
             $search_columns = ['gender', 'organisation', 'identifier', 'department', 'jobtitle', 'privateemail', 'realname', 'publicname', 'guid'];
             $search_columns = apply_filters('podlove_contributor_list_table_search_db_columns', $search_columns);
