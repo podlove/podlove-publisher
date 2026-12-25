@@ -46,7 +46,7 @@ class Contributor_List_Table extends \Podlove\List_Table
 
     public function column_identifier($contributor)
     {
-        return $contributor->identifier;
+        return esc_html($contributor->identifier);
     }
 
     public function column_gender($contributor)
@@ -55,22 +55,33 @@ class Contributor_List_Table extends \Podlove\List_Table
             return __('Not set', 'podlove-podcasting-plugin-for-wordpress');
         }
 
-        return ucfirst($contributor->gender);
+        return esc_html(ucfirst($contributor->gender));
     }
 
     public function column_affiliation($contributor)
     {
         $affiliation = '';
-        $contributor->organisation == '' ? '' : $affiliation = $affiliation.'<strong>'.$contributor->organisation.'</strong><br />';
-        $contributor->department == '' ? '' : $affiliation = $affiliation.$contributor->department.'<br />';
-        $contributor->jobtitle == '' ? '' : $affiliation = $affiliation.'<em>'.$contributor->jobtitle.'</em><br />';
+        if ($contributor->organisation != '') {
+            $affiliation .= '<strong>'.esc_html($contributor->organisation).'</strong><br />';
+        }
+        if ($contributor->department != '') {
+            $affiliation .= esc_html($contributor->department).'<br />';
+        }
+        if ($contributor->jobtitle != '') {
+            $affiliation .= '<em>'.esc_html($contributor->jobtitle).'</em><br />';
+        }
 
         return $affiliation;
     }
 
     public function column_privateemail($contributor)
     {
-        return "<a href='mailto:".$contributor->privateemail."'>".$contributor->privateemail.'</a>';
+        $email = (string) $contributor->privateemail;
+        if (!is_email($email)) {
+            return esc_html($email);
+        }
+
+        return sprintf('<a href="%s">%s</a>', esc_url('mailto:'.$email), esc_html($email));
     }
 
     public function column_default($contributor, $column_name)
@@ -243,8 +254,8 @@ class Contributor_List_Table extends \Podlove\List_Table
     {
         return sprintf(
             '<a href="%s">%s</a>',
-            admin_url('edit.php?post_type=podcast&contributor='.$contributor->id),
-            $title
+            esc_url(admin_url('edit.php?post_type=podcast&contributor='.(int) $contributor->id)),
+            esc_html($title)
         );
     }
 

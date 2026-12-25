@@ -91,6 +91,29 @@ class ContributorListTableTest extends WP_UnitTestCase
         $this->assertStringContainsString('class="contributor_id" value="42"', $html);
     }
 
+    public function testColumnValuesAreEscapedWithoutRemovingListMarkup(): void
+    {
+        $table = new Contributor_List_Table();
+        $person = new Contributor();
+        foreach (['identifier', 'gender', 'organisation', 'department', 'jobtitle', 'privateemail', 'contributioncount'] as $field) {
+            $person->{$field} = '<b>Text</b>';
+        }
+        $escaped = '&lt;b&gt;Text&lt;/b&gt;';
+        $this->assertSame($escaped, $table->column_identifier($person));
+        $this->assertSame($escaped, $table->column_gender($person));
+        $this->assertSame($escaped, $table->column_privateemail($person));
+        $this->assertStringContainsString('>'.$escaped.'</a>', $table->column_episodes($person));
+        $this->assertSame(
+            '<strong>'.$escaped.'</strong><br />'.$escaped.'<br /><em>'.$escaped.'</em><br />',
+            $table->column_affiliation($person)
+        );
+        $person->privateemail = 'team+podcast@example.org';
+        $this->assertSame(
+            '<a href="mailto:team+podcast@example.org">team+podcast@example.org</a>',
+            $table->column_privateemail($person)
+        );
+    }
+
     private function insert(array $values): void
     {
         global $wpdb;
