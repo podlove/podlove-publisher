@@ -334,7 +334,7 @@ class Feed extends Base
 
 Feed::property('id', 'INT NOT NULL AUTO_INCREMENT PRIMARY KEY');
 Feed::property('episode_asset_id', 'INT');
-Feed::property('itunes_feed_id', 'INT');
+Feed::property('itunes_feed_id', 'BIGINT');
 Feed::property('name', 'VARCHAR(255)');
 Feed::property('title', 'VARCHAR(255)');
 Feed::property('slug', 'VARCHAR(255)');

@@ -50,6 +50,15 @@
   add to that section only when no matching tag exists; otherwise create the next version section.
 - PRs should include a clear description, linked issues if applicable, and notes on how changes were tested (commands and environment).
 
+## Releases
+- Before a release, make sure the changelog section for the new version in `readme.txt` is complete, and bump
+  `Stable tag:` in `readme.txt` to the new version in its own commit (`chore: update readme.txt`).
+- Do not bump the version in `podlove.php` or create release commits and tags by hand. `bin/release.sh` does that: it
+  asks for the new version, updates `Version:` in `podlove.php`, commits `release <version>` and tags that commit. The
+  script is interactive, so the maintainer runs it.
+- Pushing a tag (except `*-beta*` tags) triggers `.github/workflows/release-wordpress.yml`, which builds the plugin and
+  deploys it to WordPress.org. Never push a release commit or tag without the maintainer's go-ahead.
+
 ## Configuration Tips
 - Local WordPress uses `wp-env`; see `README.md` for ports and default credentials.
 - For release builds, use `make build` to generate a clean `dist/` directory.

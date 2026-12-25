@@ -218,7 +218,9 @@ class WP_REST_PodloveEpisodeContributions_Controller extends \WP_REST_Controller
 
         $contribution = new EpisodeContribution();
         $contribution->episode_id = $id;
-        $contribution->save();
+        if ($contribution->save() === false) {
+            return new \Podlove\Api\Error\NotSaved('contribution');
+        }
 
         return new \Podlove\Api\Response\CreateResponse([
             'status' => 'ok',
@@ -286,7 +288,9 @@ class WP_REST_PodloveEpisodeContributions_Controller extends \WP_REST_Controller
                 if (isset($request['contributors'][$i]['position'])) {
                     $contrib->position = $request['contributors'][$i]['position'];
                 }
-                $contrib->save();
+                if ($contrib->save() === false) {
+                    return new \Podlove\Api\Error\NotSaved('contribution');
+                }
             }
         }
 
@@ -344,7 +348,9 @@ class WP_REST_PodloveEpisodeContributions_Controller extends \WP_REST_Controller
         if (isset($request['position'])) {
             $contribution->position = $request['position'];
         }
-        $contribution->save();
+        if ($contribution->save() === false) {
+            return new \Podlove\Api\Error\NotSaved('contribution');
+        }
 
         if (empty($warning)) {
             return new \Podlove\Api\Response\OkResponse([

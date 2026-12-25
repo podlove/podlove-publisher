@@ -42,7 +42,7 @@ namespace Podlove;
 
 use Podlove\Jobs\CronJobRunner;
 
-define('Podlove\DATABASE_VERSION', 171);
+define('Podlove\DATABASE_VERSION', 172);
 define('Podlove\DATABASE_MIGRATION_NONCE_ACTION', 'podlove_database_migration');
 
 add_action('admin_init', '\Podlove\maybe_run_database_migrations');
@@ -1729,7 +1729,7 @@ function run_migrations_for_version($version)
                 'ALTER TABLE `%s` ADD COLUMN `slug_frozen` TINYINT DEFAULT 0',
                 Model\Episode::table_name()
             );
-            $wpdb->query($sql);
+            \podlove_do_migration_query($sql);
 
             break;
         case 162:
@@ -1784,6 +1784,16 @@ function run_migrations_for_version($version)
 
             break;
         case 171:
+            // Apple Podcasts IDs have ten digits by now and do not fit into a signed INT
+            // (they were silently capped at 2147483647).
+            $sql = sprintf(
+                'ALTER TABLE `%s` MODIFY `itunes_feed_id` BIGINT',
+                Model\Feed::table_name()
+            );
+            $wpdb->query($sql);
+
+            break;
+        case 172:
             // add services that were added to services.yml since the last sync (Codeberg, Nano)
             if (Modules\Social\Model\Service::table_exists()) {
                 Modules\Social\Social::update_existing_services();

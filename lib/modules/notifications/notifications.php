@@ -35,23 +35,29 @@ class Notifications extends \Podlove\Modules\Base
 
         add_action('podlove_notifications_start_mailer', [$this, 'start_mailer']);
 
-        if (isset($_REQUEST['podlove_notifications_test'], $_REQUEST['podlove_notifications_test']['episode'])) {
-            $this->send_test_notifications();
-        }
+        add_action('admin_init', [$this, 'send_test_notifications']);
     }
 
     public function send_test_notifications()
     {
-        $episode_id = (int) $_REQUEST['podlove_notifications_test']['episode'];
-        $receiver = trim($_REQUEST['podlove_notifications_test']['receiver']);
-
-        if (!$episode_id || !$receiver) {
+        $test = $_POST['podlove_notifications_test'] ?? null;
+        $nonce = $_POST['_wpnonce'] ?? '';
+        if (!is_array($test) || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+            || !current_user_can('podlove_manage_contributors')
+            || ($_POST['option_page'] ?? '') !== SettingsTab::debug_hook()
+            || !is_string($nonce) || !wp_verify_nonce($nonce, SettingsTab::debug_hook().'-options')) {
             return;
         }
 
-        $episode = Episode::find_by_id($episode_id);
+        $id = $test['episode'] ?? null;
+        $receiver = $test['receiver'] ?? null;
+        if (!is_string($id) || !ctype_digit($id) || !is_string($receiver) || !is_email(trim($receiver))) {
+            return;
+        }
 
-        if (!$episode) {
+        $receiver = trim($receiver);
+        $episode = Episode::find_by_id((int) $id);
+        if (!$episode || !$episode->post_id || !current_user_can('read_post', $episode->post_id)) {
             return;
         }
 

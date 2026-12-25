@@ -5,6 +5,7 @@ namespace Podlove\Modules\ImportExport\Import;
 use Podlove\Jobs\CronJobRunner;
 use Podlove\Jobs\JobTrait;
 use Podlove\Model;
+use Podlove\Modules\ImportExport\PrivateFiles;
 
 class TrackingImporterJob
 {
@@ -55,7 +56,7 @@ class TrackingImporterJob
 
     protected function do_step()
     {
-        $fp = gzopen($this->get_file(), 'r');
+        $fp = PrivateFiles::openImport('podlove_import_tracking_file');
         $batchSize = 1000;
         $batch = [];
 
@@ -132,23 +133,16 @@ class TrackingImporterJob
         }
     }
 
-    private function get_file()
-    {
-        return get_option('podlove_import_tracking_file');
-    }
-
     private function get_lines_in_file()
     {
         $linecount = 0;
-        $handle = gzopen($this->get_file(), 'r');
+        $handle = PrivateFiles::openImport('podlove_import_tracking_file');
         while (!gzeof($handle)) {
             $line = gzgets($handle);
             ++$linecount;
         }
 
         gzclose($handle);
-
-        error_log(print_r("linecount: {$linecount} (".$this->get_file().')', true));
 
         return $linecount;
     }

@@ -17,22 +17,22 @@ class PodcastContributorsSettingsTab extends Tab
 
     public function process_form()
     {
-        if (!isset($_POST['podlove_podcast']) || !$this->is_active()) {
+        $nonce = $_POST['_podlove_nonce'] ?? '';
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !$this->is_active()
+            || !current_user_can('administrator') || !current_user_can('podlove_manage_contributors')
+            || !is_string($nonce) || !wp_verify_nonce($nonce, self::$nonce)) {
             return;
         }
 
-        if (!wp_verify_nonce($_REQUEST['_podlove_nonce'], self::$nonce)) {
+        $rows = ContributorRows::sanitize($_POST['podlove_podcast']['contributor'] ?? null);
+        if (!$rows) {
             return;
         }
 
-        $formKeys = ['contributor'];
-
-        $settings = get_option('podlove_podcast');
-        foreach ($formKeys as $key) {
-            $settings[$key] = $_POST['podlove_podcast'][$key];
-        }
+        $settings = get_option('podlove_podcast', []);
+        $settings['contributor'] = $rows;
         update_option('podlove_podcast', $settings);
-        header('Location: '.$this->get_url());
+        wp_safe_redirect($this->get_url());
     }
 
     public function register_page()

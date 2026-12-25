@@ -353,6 +353,14 @@ abstract class Base
             $success = $wpdb->query($sql);
         }
 
+        if ($success === false) {
+            // Log right away: the hooks below may run queries that reset $wpdb->last_error.
+            \Podlove\Log::get()->addError(
+                'Could not save '.static::class.'.',
+                ['id' => $this->id, 'error' => $wpdb->last_error]
+            );
+        }
+
         wp_cache_delete(static::cache_key($this->id), 'podlove-model');
 
         $this->is_new = false;

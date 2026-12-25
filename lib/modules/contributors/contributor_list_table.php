@@ -4,6 +4,8 @@ namespace Podlove\Modules\Contributors;
 
 class Contributor_List_Table extends \Podlove\List_Table
 {
+    private const SEARCH_ACTION = 'podlove_search_contributors';
+
     public function __construct()
     {
         global $status, $page;
@@ -36,15 +38,15 @@ class Contributor_List_Table extends \Podlove\List_Table
         return sprintf(
             '<strong>%1$s</strong><br /><em>%2$s %3$s</em><br />%4$s',
             Settings\GenericEntitySettings::get_action_link('contributor', $contributor->id, $contributor->getName()),
-            $contributor->realname,
-            $contributor->nickname == '' ? '' : ' ('.$contributor->nickname.')',
+            esc_html($contributor->realname),
+            $contributor->nickname == '' ? '' : ' ('.esc_html($contributor->nickname).')',
             $this->row_actions($actions)
-        ).'<input type="hidden" class="contributor_id" value="'.$contributor->id.'">';
+        ).'<input type="hidden" class="contributor_id" value="'.esc_attr($contributor->id).'">';
     }
 
     public function column_identifier($contributor)
     {
-        return $contributor->identifier;
+        return esc_html($contributor->identifier);
     }
 
     public function column_gender($contributor)
@@ -53,22 +55,33 @@ class Contributor_List_Table extends \Podlove\List_Table
             return __('Not set', 'podlove-podcasting-plugin-for-wordpress');
         }
 
-        return ucfirst($contributor->gender);
+        return esc_html(ucfirst($contributor->gender));
     }
 
     public function column_affiliation($contributor)
     {
         $affiliation = '';
-        $contributor->organisation == '' ? '' : $affiliation = $affiliation.'<strong>'.$contributor->organisation.'</strong><br />';
-        $contributor->department == '' ? '' : $affiliation = $affiliation.$contributor->department.'<br />';
-        $contributor->jobtitle == '' ? '' : $affiliation = $affiliation.'<em>'.$contributor->jobtitle.'</em><br />';
+        if ($contributor->organisation != '') {
+            $affiliation .= '<strong>'.esc_html($contributor->organisation).'</strong><br />';
+        }
+        if ($contributor->department != '') {
+            $affiliation .= esc_html($contributor->department).'<br />';
+        }
+        if ($contributor->jobtitle != '') {
+            $affiliation .= '<em>'.esc_html($contributor->jobtitle).'</em><br />';
+        }
 
         return $affiliation;
     }
 
     public function column_privateemail($contributor)
     {
-        return "<a href='mailto:".$contributor->privateemail."'>".$contributor->privateemail.'</a>';
+        $email = (string) $contributor->privateemail;
+        if (!is_email($email)) {
+            return esc_html($email);
+        }
+
+        return sprintf('<a href="%s">%s</a>', esc_url('mailto:'.$email), esc_html($email));
     }
 
     public function column_default($contributor, $column_name)
@@ -116,6 +129,7 @@ class Contributor_List_Table extends \Podlove\List_Table
     {
         ?>
 		<form method="post">
+		  <?php wp_nonce_field(self::SEARCH_ACTION, '_podlove_search_nonce', false); ?>
 		  <?php $this->search_box('search', 'search_id'); ?>
 		</form>
 		<?php
@@ -166,15 +180,14 @@ class Contributor_List_Table extends \Podlove\List_Table
         // define column headers
         $this->_column_headers = $this->get_column_info();
 
-        // look for order options
-
-        $orderby_whitelist = array_keys($this->get_sortable_columns());
-
-        if (isset($_GET['orderby']) && in_array($_GET['orderby'], $orderby_whitelist)) {
-            $orderby = 'ORDER BY '.$_GET['orderby'];
-        } else {
-            $orderby = 'ORDER BY contributioncount';
+        // WordPress sends the sort value. Also accept the corresponding list column key.
+        $sort_columns = [];
+        foreach ($this->get_sortable_columns() as $key => [$column]) {
+            $sort_columns[$key] = $column;
+            $sort_columns[$column] = $column;
         }
+        $requested = $_GET['orderby'] ?? '';
+        $orderby = 'ORDER BY '.($sort_columns[is_string($requested) ? $requested : ''] ?? 'contributioncount');
 
         // look how to sort
         if (strtolower((string) filter_input(INPUT_GET, 'order')) === 'asc') {
@@ -183,23 +196,23 @@ class Contributor_List_Table extends \Podlove\List_Table
             $order = 'DESC';
         }
 
-        // retrieve data
-        if (!isset($_POST['s']) || empty($_POST['s'])) {
-            $data = \Podlove\Modules\Contributors\Model\Contributor::all($orderby.' '.$order);
+        $nonce = $_POST['_podlove_search_nonce'] ?? '';
+        $term = $_POST['s'] ?? '';
+        if (!is_string($term) || $term === ''
+            || !is_string($nonce) || !wp_verify_nonce(wp_unslash($nonce), self::SEARCH_ACTION)) {
+            $data = Model\Contributor::all($orderby.' '.$order);
         } else {
-            $search = \Podlove\esc_like($_POST['s']);
-            $search = '%'.$search.'%';
+            $search = '%'.$wpdb->esc_like(wp_unslash($term)).'%';
 
             $search_columns = ['gender', 'organisation', 'identifier', 'department', 'jobtitle', 'privateemail', 'realname', 'publicname', 'guid'];
             $search_columns = apply_filters('podlove_contributor_list_table_search_db_columns', $search_columns);
 
-            $like_searches = implode(' OR ', array_map(function ($column) use ($search) {
-                return '`'.$column.'` LIKE \''.$search.'\'';
-            }, $search_columns));
-
-            $data = \Podlove\Modules\Contributors\Model\Contributor::all(
-                'WHERE '.$like_searches.' '.$orderby.' '.$order
-            );
+            $columns = array_intersect(Model\Contributor::property_names(), (array) $search_columns);
+            $clauses = array_map(static fn ($column) => '`'.$column.'` LIKE %s', $columns);
+            $data = $clauses ? Model\Contributor::all(
+                $wpdb->prepare('WHERE '.implode(' OR ', $clauses), array_fill(0, count($clauses), $search))
+                .' '.$orderby.' '.$order
+            ) : [];
         }
 
         // get current page
@@ -240,8 +253,8 @@ class Contributor_List_Table extends \Podlove\List_Table
     {
         return sprintf(
             '<a href="%s">%s</a>',
-            admin_url('edit.php?post_type=podcast&contributor='.$contributor->id),
-            $title
+            esc_url(admin_url('edit.php?post_type=podcast&contributor='.(int) $contributor->id)),
+            esc_html($title)
         );
     }
 

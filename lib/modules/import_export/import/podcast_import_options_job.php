@@ -4,6 +4,7 @@ namespace Podlove\Modules\ImportExport\Import;
 
 use Podlove\Jobs\CronJobRunner;
 use Podlove\Jobs\JobTrait;
+use Podlove\Modules\ImportExport\Export\PodcastExporter;
 
 class PodcastImportOptionsJob
 {
@@ -76,6 +77,7 @@ class PodcastImportOptionsJob
 
         $skip_options = [
             'podlove_import_file',
+            'podlove_import_tracking_file',
             'podlove_repair_log',
             'podlove_cron_diagnosis',
             'podlove_cron_diagnosis_tries',
@@ -83,7 +85,11 @@ class PodcastImportOptionsJob
         ];
 
         if (!in_array($key, $skip_options)) {
-            update_option($key, maybe_unserialize($option_string));
+            $value = maybe_unserialize($option_string);
+            if (is_array($value) && str_starts_with($key, 'podlove_module_')) {
+                $value += array_intersect_key((array) get_option($key, []), array_flip(PodcastExporter::MODULE_CREDENTIALS));
+            }
+            update_option($key, $value);
         }
 
         ++$this->job->state;

@@ -102,17 +102,16 @@ function podlove_get_deprecation_context($context)
         case 'template':
             return sprintf(
                 '<a href="%s">%s</a>',
-                admin_url('admin.php?page=podlove_templates_settings_handle'),
-                sprintf('template "%s"', \Podlove\Model\Template::find_by_id($context['id'])->title)
+                esc_url(admin_url('admin.php?page=podlove_templates_settings_handle')),
+                sprintf('template "%s"', esc_html(\Podlove\Model\Template::find_by_id($context['id'])->title))
             );
 
             break;
         case 'post':
-            return sprintf(
-                '<a href="%s">%s</a>',
-                get_edit_post_link($context['id']),
-                sprintf('post "%s"', get_the_title($context['id']))
-            );
+            $link = get_edit_post_link($context['id']);
+            $title = sprintf('post "%s"', esc_html(get_the_title($context['id'])));
+
+            return $link ? sprintf('<a href="%s">%s</a>', esc_url($link), $title) : $title;
 
             break;
 
@@ -138,7 +137,7 @@ function podlove_render_deprecations($deprecations)
                     echo sprintf(
                         __('Outdated %s %s in %s. Instead, use: %s', 'podlove-podcasting-plugin-for-wordpress'),
                         $deprecation['deprecated']['type'],
-                        '<code>'.$deprecation['deprecated']['content'].'</code>',
+                        '<code>'.esc_html($deprecation['deprecated']['content']).'</code>',
                         podlove_get_deprecation_context($deprecation['context']),
                         $deprecation['instead']
                     ); ?>

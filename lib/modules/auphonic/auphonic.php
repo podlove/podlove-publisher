@@ -6,6 +6,7 @@ use Podlove\Http;
 
 class Auphonic extends \Podlove\Modules\Base
 {
+    private const RESET_ACTION = 'podlove_reset_auphonic_connection';
     private const OAUTH_CLIENT_ID = '517dfd1a3074f9cf551ef1bf81d681';
     protected $module_group = 'external services';
 
@@ -528,100 +529,106 @@ class Auphonic extends \Podlove\Modules\Base
 
     public function check_code()
     {
-        if (isset($_GET['code']) && $_GET['code']) {
-            $ch = curl_init('https://auth.podlove.org/auphonic.php');
-            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
-            curl_setopt($ch, CURLOPT_USERAGENT, \Podlove\Http\Curl::user_agent());
-            curl_setopt($ch, CURLOPT_POSTFIELDS, [
-                'redirect_uri' => get_site_url().'/wp-admin/admin.php?page=podlove_settings_modules_handle',
-                'code' => $_GET['code'], ]);
-
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-
-            $result = curl_exec($ch);
-            $status_code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-            $curl_error = curl_error($ch);
-            curl_close($ch);
-
-            $result = is_string($result) ? trim($result) : '';
-
-            if ($result === '' || $status_code < 200 || $status_code >= 300) {
-                \Podlove\Log::get()->addError(
-                    'Auphonic OAuth token exchange failed.',
-                    [
-                        'status_code' => $status_code,
-                        'curl_error' => $curl_error,
-                        'response' => $result,
-                    ]
-                );
-
-                return;
-            }
-
-            \Podlove\Log::get()->addInfo('Auphonic OAuth token exchange returned a candidate token.', [
-                'token_length' => strlen($result),
-                'token_sha1_prefix' => substr(sha1($result), 0, 12),
-            ]);
-
-            if (!$this->validate_api_key($result)) {
-                \Podlove\Log::get()->addError(
-                    'Auphonic OAuth returned a token that could not be verified.',
-                    [
-                        'token_length' => strlen($result),
-                        'token_sha1_prefix' => substr(sha1($result), 0, 12),
-                    ]
-                );
-
-                return;
-            }
-
-            $this->update_module_option('auphonic_api_key', $result);
-            $this->clear_auphonic_cache();
-            header('Location: '.get_site_url().'/wp-admin/admin.php?page=podlove_settings_modules_handle');
+        // Match the Modules page permission even when WordPress initializes the toolbar elsewhere.
+        if (!current_user_can('administrator')) {
+            return;
         }
 
-        if (isset($_GET['reset_auphonic_auth_code']) && $_GET['reset_auphonic_auth_code'] == '1') {
+        if (isset($_GET['code'])) {
+            $code = $_GET['code'];
+            $state = $_GET['state'] ?? null;
+            if (!is_string($code) || $code === '' || !is_string($state) || !$this->consume_oauth_state($state)) {
+                return;
+            }
+
+            $token = $this->exchange_oauth_code(wp_unslash($code));
+            if ($token === null) {
+                return;
+            }
+
+            $this->update_module_option('auphonic_api_key', $token);
+            $this->clear_auphonic_cache();
+            wp_safe_redirect(admin_url('admin.php?page=podlove_settings_modules_handle'));
+
+            return;
+        }
+
+        if (($_GET['reset_auphonic_auth_code'] ?? null) === '1') {
+            $nonce = $_GET['_wpnonce'] ?? null;
+            if (!is_string($nonce) || !wp_verify_nonce(wp_unslash($nonce), self::RESET_ACTION)) {
+                return;
+            }
+
             $this->update_module_option('auphonic_api_key', '');
             $this->clear_auphonic_cache();
-            header('Location: '.get_site_url().'/wp-admin/admin.php?page=podlove_settings_modules_handle');
+            wp_safe_redirect(admin_url('admin.php?page=podlove_settings_modules_handle'));
         }
     }
 
-    private static function failure_log_context(int $post_id, array $post_data): array
+    protected function exchange_oauth_code(string $code): ?string
     {
-        $context = ['post_id' => $post_id];
-
-        foreach (['status_string', 'uuid'] as $field) {
-            if (isset($post_data[$field]) && is_string($post_data[$field])) {
-                $context[$field] = sanitize_text_field(wp_unslash($post_data[$field]));
-            }
-        }
-
-        return $context;
-    }
-
-    private function get_authorization_description()
-    {
-        $auth_url = add_query_arg([
-            'client_id' => self::OAUTH_CLIENT_ID,
+        $ch = curl_init('https://auth.podlove.org/auphonic.php');
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+        curl_setopt($ch, CURLOPT_USERAGENT, \Podlove\Http\Curl::user_agent());
+        curl_setopt($ch, CURLOPT_POSTFIELDS, [
             'redirect_uri' => get_site_url().'/wp-admin/admin.php?page=podlove_settings_modules_handle',
-            'response_type' => 'code',
-        ], 'https://auphonic.com/oauth2/authorize/');
-        $user = $this->api->fetch_authorized_user();
-        $reset_link = '<a href="'.esc_url(admin_url('admin.php?page=podlove_settings_modules_handle&reset_auphonic_auth_code=1')).'">'.__('Reset connection', 'podlove-podcasting-plugin-for-wordpress').'</a>';
-        // Build a temporary form on click because the module settings page is already inside the main WordPress options form.
-        $oauth_button = sprintf(
-            '<button type="button" class="button button-primary" onclick="%s">%s</button>',
-            esc_attr(
-                "var form=document.createElement('form');"
-                ."form.method='post';"
-                ."form.action='".esc_js($auth_url)."';"
-                .'document.body.appendChild(form);'
-                .'form.submit();'
-            ),
-            esc_html__('Authorize with OAuth', 'podlove-podcasting-plugin-for-wordpress')
-        );
+            'code' => $code,
+        ]);
 
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+        $result = curl_exec($ch);
+        $status_code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $curl_error = curl_error($ch);
+        curl_close($ch);
+
+        $result = is_string($result) ? trim($result) : '';
+
+        if ($result === '' || $status_code < 200 || $status_code >= 300) {
+            \Podlove\Log::get()->addError(
+                'Auphonic OAuth token exchange failed.',
+                [
+                    'status_code' => $status_code,
+                    'curl_error' => $curl_error,
+                    'response' => $result,
+                ]
+            );
+
+            return null;
+        }
+
+        \Podlove\Log::get()->addInfo('Auphonic OAuth token exchange returned a candidate token.', [
+            'token_length' => strlen($result),
+            'token_sha1_prefix' => substr(sha1($result), 0, 12),
+        ]);
+
+        if (!$this->validate_api_key($result)) {
+            \Podlove\Log::get()->addError(
+                'Auphonic OAuth returned a token that could not be verified.',
+                [
+                    'token_length' => strlen($result),
+                    'token_sha1_prefix' => substr(sha1($result), 0, 12),
+                ]
+            );
+
+            return null;
+        }
+
+        return $result;
+    }
+
+    protected function get_authorization_description()
+    {
+        if (!current_user_can('administrator')) {
+            return '';
+        }
+
+        $user = $this->api->fetch_authorized_user();
+        $reset_url = wp_nonce_url(
+            admin_url('admin.php?page=podlove_settings_modules_handle&reset_auphonic_auth_code=1'),
+            self::RESET_ACTION
+        );
+        $reset_link = '<a href="'.$reset_url.'">'.__('Reset connection', 'podlove-podcasting-plugin-for-wordpress').'</a>';
         if (isset($user) && is_object($user) && is_object($user->data)) {
             $status = '<i class="podlove-icon-ok"></i> '
                     .sprintf(
@@ -640,9 +647,60 @@ class Auphonic extends \Podlove\Modules\Base
             $status,
             '<span style="display:block; margin-top:0.75em;"><strong>'.__('Use OAuth', 'podlove-podcasting-plugin-for-wordpress').'</strong></span>',
             __('Authorize Publisher with your Auphonic account via OAuth. You will be redirected back here after Auphonic completes the authorization flow.', 'podlove-podcasting-plugin-for-wordpress'),
-            $oauth_button,
+            $this->get_oauth_button(),
             $this->get_module_option('auphonic_api_key') != '' ? $reset_link : '',
         ]));
+    }
+
+    private static function failure_log_context(int $post_id, array $post_data): array
+    {
+        $context = ['post_id' => $post_id];
+
+        foreach (['status_string', 'uuid'] as $field) {
+            if (isset($post_data[$field]) && is_string($post_data[$field])) {
+                $context[$field] = sanitize_text_field(wp_unslash($post_data[$field]));
+            }
+        }
+
+        return $context;
+    }
+
+    private function oauth_state_key(string $state): string
+    {
+        return 'podlove_auphonic_state_'.wp_hash(get_current_user_id().'|'.wp_get_session_token().'|'.$state);
+    }
+
+    private function consume_oauth_state(string $state): bool
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/D', $state) || wp_get_session_token() === '') {
+            return false;
+        }
+
+        // Check expiry and require a successful deletion before contacting the token service.
+        $key = $this->oauth_state_key($state);
+
+        return get_transient($key) !== false && delete_transient($key);
+    }
+
+    private function get_oauth_button(): string
+    {
+        $state = bin2hex(random_bytes(32));
+        if (wp_get_session_token() === '' || !set_transient($this->oauth_state_key($state), 1, 15 * MINUTE_IN_SECONDS)) {
+            return __('Unable to start Auphonic authorization. Reload the Modules page and try again.', 'podlove-podcasting-plugin-for-wordpress');
+        }
+
+        $auth_url = add_query_arg([
+            'client_id' => self::OAUTH_CLIENT_ID,
+            'redirect_uri' => get_site_url().'/wp-admin/admin.php?page=podlove_settings_modules_handle',
+            'response_type' => 'code',
+            'state' => $state,
+        ], 'https://auphonic.com/oauth2/authorize/');
+
+        return sprintf(
+            '<a class="button button-primary" href="%s">%s</a>',
+            esc_url($auth_url),
+            esc_html__('Authorize with OAuth', 'podlove-podcasting-plugin-for-wordpress')
+        );
     }
 
     private function validate_api_key($token)

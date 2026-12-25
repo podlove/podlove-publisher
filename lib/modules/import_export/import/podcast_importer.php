@@ -5,6 +5,7 @@ namespace Podlove\Modules\ImportExport\Import;
 use Podlove\Jobs\CronJobRunner;
 use Podlove\Model;
 use Podlove\Model\Job;
+use Podlove\Modules\ImportExport\PrivateFiles;
 
 class PodcastImporter
 {
@@ -38,50 +39,8 @@ class PodcastImporter
             return;
         }
 
-        // allow xml+gz uploads
-        add_filter('mime_types', function ($mimes) {
-            $mimes['xml'] = 'application/xml';
-            $mimes['gz'] = 'application/gzip';
-
-            return $mimes;
-        });
-
-        add_filter('upload_mimes', function ($mimes_types) {
-            $mimes_types['gz'] = 'application/x-gzip';
-
-            return $mimes_types;
-        }, 99);
-
-        add_filter('wp_check_filetype_and_ext', function ($types, $file, $filename, $mimes) {
-            $wp_filetype = wp_check_filetype($filename, $mimes);
-            $ext = $wp_filetype['ext'];
-            $type = $wp_filetype['type'];
-            if (in_array($ext, ['gz'])) {
-                $types['ext'] = $ext;
-                $types['type'] = $type;
-            }
-
-            return $types;
-        }, 99, 4);
-
-        require_once ABSPATH.'/wp-admin/includes/file.php';
-
-        $file = wp_handle_upload($_FILES['podlove_import'], [
-            'test_form' => false,
-            'mimes' => [
-                'xml' => 'application/xml',
-                'gz' => 'application/gzip',
-            ],
-        ]);
-
-        if (isset($file['error'])) {
-            print_r($file['error']);
-            exit;
-        }
-
-        update_option('podlove_import_file', $file['file']);
-        if (!($file = get_option('podlove_import_file'))) {
-            return;
+        if (!PrivateFiles::upload($_FILES['podlove_import'], 'podlove_import_file', ['xml', 'gz'])) {
+            wp_die(__('Cannot store podcast import privately.', 'podlove-podcasting-plugin-for-wordpress'));
         }
 
         // delete all jobs before starting import

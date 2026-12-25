@@ -245,7 +245,7 @@ class Repair
                     $definition
                 );
 
-                $result = $wpdb->query($sql);
+                $result = \podlove_query_with_row_format_retry($sql);
                 if ($result !== false) {
                     $added[] = "{$table}.{$column}";
                 } else {
