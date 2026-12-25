@@ -180,15 +180,14 @@ class Contributor_List_Table extends \Podlove\List_Table
         // define column headers
         $this->_column_headers = $this->get_column_info();
 
-        // look for order options
-
-        $orderby_whitelist = array_keys($this->get_sortable_columns());
-
-        if (isset($_GET['orderby']) && in_array($_GET['orderby'], $orderby_whitelist)) {
-            $orderby = 'ORDER BY '.$_GET['orderby'];
-        } else {
-            $orderby = 'ORDER BY contributioncount';
+        // WordPress sends the sort value. Also accept the corresponding list column key.
+        $sort_columns = [];
+        foreach ($this->get_sortable_columns() as $key => [$column]) {
+            $sort_columns[$key] = $column;
+            $sort_columns[$column] = $column;
         }
+        $requested = $_GET['orderby'] ?? '';
+        $orderby = 'ORDER BY '.($sort_columns[is_string($requested) ? $requested : ''] ?? 'contributioncount');
 
         // look how to sort
         if (strtolower((string) filter_input(INPUT_GET, 'order')) === 'asc') {

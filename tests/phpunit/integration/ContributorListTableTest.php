@@ -114,6 +114,20 @@ class ContributorListTableTest extends WP_UnitTestCase
         );
     }
 
+    public function testSortingMapsListKeysAndWordPressSortValuesToKnownColumns(): void
+    {
+        $this->insert(['realname' => 'One', 'organisation' => 'Zulu', 'contributioncount' => 1]);
+        $this->insert(['realname' => 'Two', 'organisation' => 'Alpha', 'contributioncount' => 2]);
+        foreach (['affiliation', 'organisation'] as $key) {
+            $_GET['orderby'] = $key;
+            $this->assertSame(['One', 'Two'], $this->names());
+        }
+        foreach (['episodes', 'contributioncount', 'organisation ASC', ['organisation']] as $key) {
+            $_GET['orderby'] = $key;
+            $this->assertSame(['Two', 'One'], $this->names());
+        }
+    }
+
     private function insert(array $values): void
     {
         global $wpdb;
