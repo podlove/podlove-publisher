@@ -42,7 +42,7 @@ namespace Podlove;
 
 use Podlove\Jobs\CronJobRunner;
 
-define('Podlove\DATABASE_VERSION', 171);
+define('Podlove\DATABASE_VERSION', 172);
 define('Podlove\DATABASE_MIGRATION_NONCE_ACTION', 'podlove_database_migration');
 
 add_action('admin_init', '\Podlove\maybe_run_database_migrations');
@@ -1791,6 +1791,14 @@ function run_migrations_for_version($version)
                 Model\Feed::table_name()
             );
             $wpdb->query($sql);
+
+            break;
+        case 172:
+            // add services that were added to services.yml since the last sync (Codeberg, Nano)
+            if (Modules\Social\Model\Service::table_exists()) {
+                Modules\Social\Social::update_existing_services();
+                Modules\Social\Social::build_missing_services();
+            }
 
             break;
     }

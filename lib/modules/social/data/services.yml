@@ -380,6 +380,13 @@
   logo: 'litecoin.png'
   url_scheme: 'litecoin:%account-placeholder%'
 
+- title: 'Nano'
+  name: 'nano'
+  category: 'donation'
+  description: 'Nano (XNO) Wallet Address'
+  logo: 'nano.svg'
+  url_scheme: 'nano:%account-placeholder%'
+
 - title: 'Paypal'
   name: 'paypal'
   category: 'donation'
