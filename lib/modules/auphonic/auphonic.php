@@ -528,6 +528,11 @@ class Auphonic extends \Podlove\Modules\Base
 
     public function check_code()
     {
+        // Match the Modules page permission even when WordPress initializes the toolbar elsewhere.
+        if (!current_user_can('administrator')) {
+            return;
+        }
+
         if (isset($_GET['code']) && $_GET['code']) {
             $ch = curl_init('https://auth.podlove.org/auphonic.php');
             curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
@@ -577,13 +582,13 @@ class Auphonic extends \Podlove\Modules\Base
 
             $this->update_module_option('auphonic_api_key', $result);
             $this->clear_auphonic_cache();
-            header('Location: '.get_site_url().'/wp-admin/admin.php?page=podlove_settings_modules_handle');
+            wp_safe_redirect(admin_url('admin.php?page=podlove_settings_modules_handle'));
         }
 
         if (isset($_GET['reset_auphonic_auth_code']) && $_GET['reset_auphonic_auth_code'] == '1') {
             $this->update_module_option('auphonic_api_key', '');
             $this->clear_auphonic_cache();
-            header('Location: '.get_site_url().'/wp-admin/admin.php?page=podlove_settings_modules_handle');
+            wp_safe_redirect(admin_url('admin.php?page=podlove_settings_modules_handle'));
         }
     }
 
