@@ -129,6 +129,7 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 **Fixed**
 
+* Fix sorting by affiliation on the Contributors screen.
 * Keep background jobs running when a podcast or tracking import file expires or goes missing.
 * Ignore empty rows when saving contributors.
 * Avoid a PHP warning when a dashboard notice references a post the viewer cannot edit.
@@ -138,6 +139,8 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 **Security**
 
+* Prevent SQL injection and cross-site request forgery in contributor searches.
+* Escape contributor names and other details to prevent cross-site scripting on the Contributors screen.
 * Prevent stored cross-site scripting in dashboard notices and contributor filters on the Feeds page.
 * Keep new tracking exports and import files private and remove them after use or expiry.
 * Exclude known module API credentials from podcast exports.
