@@ -44,6 +44,17 @@ class ContributorListTableTest extends WP_UnitTestCase
         }
     }
 
+    public function testSearchUsesOnlySelectedContributorColumns(): void
+    {
+        $this->insert(['realname' => 'One', 'nickname' => 'Match']);
+        $this->insert(['realname' => 'Match']);
+        $_POST['s'] = 'Match';
+        add_filter('podlove_contributor_list_table_search_db_columns', static fn () => ['nickname', 'unknown']);
+        $this->assertSame(['One'], $this->names());
+        add_filter('podlove_contributor_list_table_search_db_columns', '__return_empty_array', 20);
+        $this->assertSame([], $this->names());
+    }
+
     private function insert(array $values): void
     {
         global $wpdb;

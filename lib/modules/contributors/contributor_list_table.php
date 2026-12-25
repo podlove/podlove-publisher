@@ -185,20 +185,19 @@ class Contributor_List_Table extends \Podlove\List_Table
 
         // retrieve data
         if (!is_string($_POST['s'] ?? null) || $_POST['s'] === '') {
-            $data = \Podlove\Modules\Contributors\Model\Contributor::all($orderby.' '.$order);
+            $data = Model\Contributor::all($orderby.' '.$order);
         } else {
             $search = '%'.$wpdb->esc_like(wp_unslash($_POST['s'])).'%';
 
             $search_columns = ['gender', 'organisation', 'identifier', 'department', 'jobtitle', 'privateemail', 'realname', 'publicname', 'guid'];
             $search_columns = apply_filters('podlove_contributor_list_table_search_db_columns', $search_columns);
 
-            $like_searches = implode(' OR ', array_map(function ($column) use ($wpdb, $search) {
-                return $wpdb->prepare('`'.$column.'` LIKE %s', $search);
-            }, $search_columns));
-
-            $data = \Podlove\Modules\Contributors\Model\Contributor::all(
-                'WHERE '.$like_searches.' '.$orderby.' '.$order
-            );
+            $columns = array_intersect(Model\Contributor::property_names(), (array) $search_columns);
+            $clauses = array_map(static fn ($column) => '`'.$column.'` LIKE %s', $columns);
+            $data = $clauses ? Model\Contributor::all(
+                $wpdb->prepare('WHERE '.implode(' OR ', $clauses), array_fill(0, count($clauses), $search))
+                .' '.$orderby.' '.$order
+            ) : [];
         }
 
         // get current page
