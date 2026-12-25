@@ -130,6 +130,7 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 **Fixed**
 
 * Restrict Auphonic connection changes to administrators and protect OAuth callbacks and connection resets against forged requests.
+* Open Auphonic authorization with a GET request to prevent a 403 error during sign-in.
 * Keep background jobs running when a podcast or tracking import file expires or goes missing.
 * Ignore empty rows when saving contributors.
 * Avoid a PHP warning when a dashboard notice references a post the viewer cannot edit.

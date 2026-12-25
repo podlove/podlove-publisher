@@ -696,16 +696,9 @@ class Auphonic extends \Podlove\Modules\Base
             'state' => $state,
         ], 'https://auphonic.com/oauth2/authorize/');
 
-        // Build a temporary form on click because the module settings page is already inside the main WordPress options form.
         return sprintf(
-            '<button type="button" class="button button-primary" onclick="%s">%s</button>',
-            esc_attr(
-                "var form=document.createElement('form');"
-                ."form.method='post';"
-                ."form.action='".esc_js($auth_url)."';"
-                .'document.body.appendChild(form);'
-                .'form.submit();'
-            ),
+            '<a class="button button-primary" href="%s">%s</a>',
+            esc_url($auth_url),
             esc_html__('Authorize with OAuth', 'podlove-podcasting-plugin-for-wordpress')
         );
     }

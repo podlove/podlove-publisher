@@ -62,6 +62,21 @@ class AuphonicConnectionTest extends WP_UnitTestCase
         }
     }
 
+    public function testOAuthUsesADirectAuthorizationLink(): void
+    {
+        $admin = $this->factory->user->create(['role' => 'administrator']);
+        wp_set_current_user($admin);
+        $_COOKIE[LOGGED_IN_COOKIE] = wp_generate_auth_cookie($admin, time() + HOUR_IN_SECONDS, 'logged_in');
+        $html = $this->oauthModule()->get_authorization_description();
+
+        $this->assertSame(1, preg_match('~<a [^>]*href="(https://auphonic\.com/oauth2/authorize/\?[^"]+)"~', $html, $links));
+        parse_str(wp_parse_url(html_entity_decode($links[1]), PHP_URL_QUERY), $query);
+        $this->assertSame('code', $query['response_type']);
+        $this->assertNotEmpty($query['client_id']);
+        $this->assertSame(admin_url('admin.php?page=podlove_settings_modules_handle'), $query['redirect_uri']);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', $query['state']);
+    }
+
     public function testOAuthStateIsBoundToTheAdministratorSessionAndUsedOnce(): void
     {
         $admin = $this->factory->user->create(['role' => 'administrator']);
