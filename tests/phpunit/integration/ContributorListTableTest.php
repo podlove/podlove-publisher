@@ -1,0 +1,66 @@
+<?php
+
+use Podlove\Modules\Contributors\Contributor_List_Table;
+use Podlove\Modules\Contributors\Model\Contributor;
+
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+class ContributorListTableTest extends WP_UnitTestCase
+{
+    private $originalPost;
+    private $originalGet;
+
+    public function setUp(): void
+    {
+        parent::setUp();
+        $this->originalPost = $_POST;
+        $this->originalGet = $_GET;
+        $_GET = $_POST = [];
+        Contributor::build();
+        wp_set_current_user(self::factory()->user->create(['role' => 'administrator']));
+        set_current_screen('podlove_contributor_settings');
+    }
+
+    public function tearDown(): void
+    {
+        $_POST = $this->originalPost;
+        $_GET = $this->originalGet;
+        set_current_screen('front');
+        wp_set_current_user(0);
+        parent::tearDown();
+    }
+
+    public function testSearchTreatsPunctuationAndWildcardsLiterally(): void
+    {
+        $name = "O'Brien 50%_A\\B";
+        $this->insert(['realname' => $name]);
+        $this->insert(['realname' => 'Other 50xxA']);
+        foreach (["O'Brien", '50%', '_A', 'A\B'] as $term) {
+            $_POST['s'] = wp_slash($term);
+            $this->assertSame([$name], $this->names(), $term);
+        }
+    }
+
+    private function insert(array $values): void
+    {
+        global $wpdb;
+        $this->assertSame(1, $wpdb->insert(Contributor::table_name(), $values));
+    }
+
+    private function names(): array
+    {
+        $table = new Contributor_List_Table();
+        ob_start();
+
+        try {
+            $table->prepare_items();
+        } finally {
+            ob_end_clean();
+        }
+
+        return array_map(static fn ($item) => $item->realname, $table->items);
+    }
+}

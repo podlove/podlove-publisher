@@ -184,17 +184,16 @@ class Contributor_List_Table extends \Podlove\List_Table
         }
 
         // retrieve data
-        if (!isset($_POST['s']) || empty($_POST['s'])) {
+        if (!is_string($_POST['s'] ?? null) || $_POST['s'] === '') {
             $data = \Podlove\Modules\Contributors\Model\Contributor::all($orderby.' '.$order);
         } else {
-            $search = \Podlove\esc_like($_POST['s']);
-            $search = '%'.$search.'%';
+            $search = '%'.$wpdb->esc_like(wp_unslash($_POST['s'])).'%';
 
             $search_columns = ['gender', 'organisation', 'identifier', 'department', 'jobtitle', 'privateemail', 'realname', 'publicname', 'guid'];
             $search_columns = apply_filters('podlove_contributor_list_table_search_db_columns', $search_columns);
 
-            $like_searches = implode(' OR ', array_map(function ($column) use ($search) {
-                return '`'.$column.'` LIKE \''.$search.'\'';
+            $like_searches = implode(' OR ', array_map(function ($column) use ($wpdb, $search) {
+                return $wpdb->prepare('`'.$column.'` LIKE %s', $search);
             }, $search_columns));
 
             $data = \Podlove\Modules\Contributors\Model\Contributor::all(
