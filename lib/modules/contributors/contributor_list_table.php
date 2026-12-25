@@ -38,10 +38,10 @@ class Contributor_List_Table extends \Podlove\List_Table
         return sprintf(
             '<strong>%1$s</strong><br /><em>%2$s %3$s</em><br />%4$s',
             Settings\GenericEntitySettings::get_action_link('contributor', $contributor->id, $contributor->getName()),
-            $contributor->realname,
-            $contributor->nickname == '' ? '' : ' ('.$contributor->nickname.')',
+            esc_html($contributor->realname),
+            $contributor->nickname == '' ? '' : ' ('.esc_html($contributor->nickname).')',
             $this->row_actions($actions)
-        ).'<input type="hidden" class="contributor_id" value="'.$contributor->id.'">';
+        ).'<input type="hidden" class="contributor_id" value="'.esc_attr($contributor->id).'">';
     }
 
     public function column_identifier($contributor)

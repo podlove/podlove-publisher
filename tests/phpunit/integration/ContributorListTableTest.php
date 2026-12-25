@@ -77,6 +77,20 @@ class ContributorListTableTest extends WP_UnitTestCase
         $this->assertSame(['One'], $this->names());
     }
 
+    public function testContributorNamesAreEscapedInLinksAndText(): void
+    {
+        $person = new Contributor();
+        $person->id = 42;
+        $person->publicname = '<b>100%</b>';
+        $person->realname = '<i>Real</i>';
+        $person->nickname = '<u>Nick</u>';
+        $html = (new Contributor_List_Table())->column_realname($person);
+        $this->assertStringContainsString('>&lt;b&gt;100%&lt;/b&gt;</a>', $html);
+        $this->assertStringContainsString('&lt;i&gt;Real&lt;/i&gt;', $html);
+        $this->assertStringContainsString('(&lt;u&gt;Nick&lt;/u&gt;)', $html);
+        $this->assertStringContainsString('class="contributor_id" value="42"', $html);
+    }
+
     private function insert(array $values): void
     {
         global $wpdb;

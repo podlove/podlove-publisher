@@ -146,13 +146,14 @@ class GenericEntitySettings
         $page = htmlspecialchars($_REQUEST['page'] ?? '');
 
         return sprintf(
-            '<a href="?page=%s%s&amp;action=%s&amp;%s=%s" class="%s">'.$title.'</a>',
+            '<a href="?page=%s%s&amp;action=%s&amp;%s=%s" class="%s">%s</a>',
             $page,
             $request,
             $action,
             $entity_slug,
-            $id,
-            $class
+            esc_attr($id),
+            esc_attr($class),
+            esc_html($title)
         );
     }
 
