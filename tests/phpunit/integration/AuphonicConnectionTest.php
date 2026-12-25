@@ -38,9 +38,24 @@ class AuphonicConnectionTest extends WP_UnitTestCase
             if ($role === 'editor') {
                 wp_get_current_user()->add_cap('podlove_use_auphonic');
             }
+            $_GET['_wpnonce'] = wp_create_nonce('podlove_reset_auphonic_connection');
             $this->module->check_code();
             $expected = $role === 'administrator' ? '' : 'original';
             $this->assertSame($expected, $this->module->get_module_option('auphonic_api_key'));
+        }
+    }
+
+    public function testResetRequiresAnActionSpecificNonceForTheCurrentUser(): void
+    {
+        wp_set_current_user($this->factory->user->create(['role' => 'administrator']));
+        $other_nonce = wp_create_nonce('podlove_reset_auphonic_connection');
+        wp_set_current_user($this->factory->user->create(['role' => 'administrator']));
+        $_GET['reset_auphonic_auth_code'] = '1';
+
+        foreach ([null, 'invalid', [], wp_create_nonce('another_action'), $other_nonce] as $nonce) {
+            $_GET['_wpnonce'] = $nonce;
+            $this->module->check_code();
+            $this->assertSame('original', $this->module->get_module_option('auphonic_api_key'));
         }
     }
 }

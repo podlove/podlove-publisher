@@ -6,6 +6,7 @@ use Podlove\Http;
 
 class Auphonic extends \Podlove\Modules\Base
 {
+    private const RESET_ACTION = 'podlove_reset_auphonic_connection';
     private const OAUTH_CLIENT_ID = '517dfd1a3074f9cf551ef1bf81d681';
     protected $module_group = 'external services';
 
@@ -585,7 +586,12 @@ class Auphonic extends \Podlove\Modules\Base
             wp_safe_redirect(admin_url('admin.php?page=podlove_settings_modules_handle'));
         }
 
-        if (isset($_GET['reset_auphonic_auth_code']) && $_GET['reset_auphonic_auth_code'] == '1') {
+        if (($_GET['reset_auphonic_auth_code'] ?? null) === '1') {
+            $nonce = $_GET['_wpnonce'] ?? null;
+            if (!is_string($nonce) || !wp_verify_nonce(wp_unslash($nonce), self::RESET_ACTION)) {
+                return;
+            }
+
             $this->update_module_option('auphonic_api_key', '');
             $this->clear_auphonic_cache();
             wp_safe_redirect(admin_url('admin.php?page=podlove_settings_modules_handle'));
@@ -613,7 +619,11 @@ class Auphonic extends \Podlove\Modules\Base
             'response_type' => 'code',
         ], 'https://auphonic.com/oauth2/authorize/');
         $user = $this->api->fetch_authorized_user();
-        $reset_link = '<a href="'.esc_url(admin_url('admin.php?page=podlove_settings_modules_handle&reset_auphonic_auth_code=1')).'">'.__('Reset connection', 'podlove-podcasting-plugin-for-wordpress').'</a>';
+        $reset_url = wp_nonce_url(
+            admin_url('admin.php?page=podlove_settings_modules_handle&reset_auphonic_auth_code=1'),
+            self::RESET_ACTION
+        );
+        $reset_link = '<a href="'.$reset_url.'">'.__('Reset connection', 'podlove-podcasting-plugin-for-wordpress').'</a>';
         // Build a temporary form on click because the module settings page is already inside the main WordPress options form.
         $oauth_button = sprintf(
             '<button type="button" class="button button-primary" onclick="%s">%s</button>',
