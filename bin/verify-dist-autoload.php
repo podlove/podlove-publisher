@@ -80,3 +80,16 @@ try {
 }
 
 fwrite(STDOUT, "Verified Twig sandboxed trait rendering and error reporting.\n");
+
+$loader->setTemplate('layout', '{% block title %}{% endblock %}');
+$loader->setTemplate('escaping', <<<'TWIG'
+    {% autoescape "html" -%}
+        {% embed "layout" %}{% block title %}{{ text }}{% endblock %}{% endembed -%}
+        {% macro label(value) %}{{ value }}{% endmacro -%}
+    {% endautoescape %}{{ _self.label(text) }}
+    TWIG);
+if ('A&amp;BA&amp;B' !== $twig->render('escaping', ['text' => 'A&B'])) {
+    throw new RuntimeException('Twig did not preserve autoescaping for embedded blocks and macros.');
+}
+
+fwrite(STDOUT, "Verified Twig autoescaping for embedded blocks and macros.\n");

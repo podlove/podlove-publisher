@@ -140,6 +140,7 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 **Security**
 
+* Backport Twig security fixes so embedded blocks, macros and blocks inside macros respect the enclosing `autoescape` setting (CVE-2026-156285, CVE-2026-156286).
 * Restrict Auphonic connection changes to administrators and protect OAuth callbacks and connection resets against forged requests.
 * Prevent SQL injection and cross-site request forgery in contributor searches.
 * Escape contributor names and other details to prevent cross-site scripting on the Contributors screen.

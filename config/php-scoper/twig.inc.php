@@ -16,6 +16,82 @@ return [
 
     'patchers' => [
         function (string $filePath, string $prefix, string $content): string {
+            // Twig 3.14.2 backports of twigphp/Twig@50a075f4 (CVE-2026-156285) and
+            // twigphp/Twig@e257fe2d (CVE-2026-156286). Embedded modules are parsed separately,
+            // and macros and blocks are visited outside their original autoescape scope.
+            $patch = static function (string $before, string $after) use (&$content, $filePath): void {
+                $content = str_replace($before, $after, $content, $count);
+                if (1 !== $count) {
+                    throw new RuntimeException("Expected one Twig autoescape match in {$filePath}: {$before}");
+                }
+            };
+
+            if ('Parser.php' === basename($filePath)) {
+                // Parser::parse already saves and restores parser properties across nested parses.
+                $patch('private $stack = [];', <<<'PHP'
+                    private $stack = [];
+                        private array $autoescapeStack = [];
+
+                        public function pushAutoescapeStrategy($strategy): void
+                        {
+                            $this->autoescapeStack[] = $strategy;
+                        }
+
+                        public function popAutoescapeStrategy(): void
+                        {
+                            array_pop($this->autoescapeStack);
+                        }
+                    PHP);
+                $patch('$this->stream = $stream;', <<<'PHP'
+                    if ($stream !== $this->stream) {
+                                $this->autoescapeStack = [];
+                            }
+                            $this->stream = $stream;
+                    PHP);
+                foreach ([
+                    '$traverser = new NodeTraverser(' => '$node',
+                    '$this->blocks[$name] = new BodyNode(' => '$value',
+                    '$this->macros[$name] = $node;' => '$node',
+                ] as $anchor => $variable) {
+                    $patch($anchor, sprintf(<<<'PHP'
+                        if ($this->autoescapeStack) {
+                                    %s->setAttribute('autoescape', end($this->autoescapeStack));
+                                }
+                                %s
+                        PHP, $variable, $anchor));
+                }
+            }
+
+            if ('AutoEscapeTokenParser.php' === basename($filePath)) {
+                $patch('$body = $this->parser->subparse([$this, \'decideBlockEnd\'], \true);', <<<'PHP'
+                    $this->parser->pushAutoescapeStrategy($value);
+                            try {
+                                $body = $this->parser->subparse([$this, 'decideBlockEnd'], \true);
+                            } finally {
+                                $this->parser->popAutoescapeStrategy();
+                            }
+                    PHP);
+            }
+
+            if ('EscaperNodeVisitor.php' === basename($filePath)) {
+                $moduleImport = 'use '.$prefix.'\Twig\Node\ModuleNode;';
+                $patch($moduleImport, 'use '.$prefix.'\Twig\Node\MacroNode;'."\n".$moduleImport);
+                $patch('if ($env->hasExtension(EscaperExtension::class)', <<<'PHP'
+                    $this->statusStack = $node->hasAttribute('autoescape') ? [$node->getAttribute('autoescape')] : [];
+                                if ($env->hasExtension(EscaperExtension::class)
+                    PHP);
+                $patch('$this->statusStack[] = $this->blocks[$node->getAttribute(\'name\')] ?? $this->needEscaping();', <<<'PHP'
+                    $this->statusStack[] = $this->blocks[$node->getAttribute('name')]
+                                    ?? ($node->hasAttribute('autoescape') ? $node->getAttribute('autoescape') : $this->needEscaping());
+                            } elseif ($node instanceof MacroNode) {
+                                $this->statusStack[] = $node->hasAttribute('autoescape') ? $node->getAttribute('autoescape') : $this->needEscaping();
+                    PHP);
+                $patch(
+                    '$node instanceof AutoEscapeNode || $node instanceof BlockNode',
+                    '$node instanceof AutoEscapeNode || $node instanceof BlockNode || $node instanceof MacroNode'
+                );
+            }
+
             // suppress warnings for class_alias
             $content = preg_replace('/(\\\class_alias)/', '@${1}', $content);
 
