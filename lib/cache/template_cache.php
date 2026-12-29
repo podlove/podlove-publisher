@@ -31,6 +31,12 @@ class TemplateCache
 {
     public const CACHE_NAMESPACE = 'podlove_cachev2_';
     public const CRON_PURGE_HOOK = 'podlove_purge_template_cache';
+
+    /**
+     * Option holding the current cache key version.
+     */
+    private const CACHE_VERSION_OPTION = 'podlove_tpl_cache_version';
+
     private static $instance;
 
     /**
@@ -144,8 +150,9 @@ class TemplateCache
      * I would prefer either a `delete_all_transients()` or `delete_transient_matching(<string>)`
      * method. However, WordPress only lets you delete by exact key.
      *
-     * That's why, at the moment, purging only works for DB storage (which is the default).
-     * Other caches expire automatically after 24 hours.
+     * That's why the DELETE queries only work for DB storage (which is the default).
+     * With a persistent object cache, increasing the cache key version makes the
+     * existing entries unreachable. They expire automatically after 24 hours.
      */
     public function purge()
     {
@@ -156,6 +163,9 @@ class TemplateCache
         $wpdb->query($sql);
         $sql = "DELETE FROM {$wpdb->options} WHERE option_name LIKE \"_transient_timeout_".self::CACHE_NAMESPACE.'%"';
         $wpdb->query($sql);
+
+        // The DELETE queries cannot reach entries in a persistent object cache.
+        update_option(self::CACHE_VERSION_OPTION, $this->cache_version() + 1);
     }
 
     /**
@@ -204,6 +214,16 @@ class TemplateCache
         return get_option('_transient_timeout_'.$cache_key);
     }
 
+    /**
+     * Version that is part of every cache key. `purge()` increases it.
+     *
+     * @return int
+     */
+    private function cache_version()
+    {
+        return (int) get_option(self::CACHE_VERSION_OPTION, 1);
+    }
+
     private function memorize_cache_key($cache_key)
     {
         $cache_keys = get_option('podlove_tpl_cache_keys', '');
@@ -235,7 +255,7 @@ class TemplateCache
      */
     private function generate_cache_key($cache_key)
     {
-        $cache_key = sprintf('%s%s', self::CACHE_NAMESPACE, sha1($cache_key));
+        $cache_key = sprintf('%s%s', self::CACHE_NAMESPACE, sha1($this->cache_version().':'.$cache_key));
 
         return substr($cache_key, 0, 44);
     }
