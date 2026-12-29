@@ -125,6 +125,12 @@ This product includes GeoLite2 data created by MaxMind, available from http://ww
 
 == Changelog ==
 
+= 4.5.12 =
+
+**Fixed**
+
+* Purge the template cache when a persistent object cache (such as Redis) is active, so feeds no longer show outdated content for up to 24 hours ([#1615](https://github.com/podlove/podlove-publisher/issues/1615)).
+
 = 4.5.11 =
 
 **Fixed**
